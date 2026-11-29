@@ -1,0 +1,20 @@
+# Topolojiden host projeleri: her host, topolojide kendisine verilen OzFw.Modular modüllerini tek süreçte çalıştırır
+# (ortak altyapı bir kez: hata yönetimi, JWT, izinler, modül başına OpenAPI, sağlık uçları, outbox işleyicileri).
+#   dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --topology samples/modular/ozfw.topology.yaml
+# Modül listesi (Modules.g.cs, Modules.g.props) topolojiden her üretimde yenilenir; Program.cs ve ayarlar size aittir.
+name: modular-host
+description: OzFw.Modular host'u (topolojideki modülleri taşıyan ASP.NET Core uygulaması)
+target: host
+requires: [modular-rest]
+variables:
+  backend: "Projects/backend/{{ t.NamespaceRoot }}"
+solution: "{{ v.backend }}/{{ t.NamespaceRoot }}.sln"
+solutionFolder: "Hosts"
+outputs:
+  - { scope: host, template: csproj, path: "{{ v.backend }}/Hosts/{{ host.ProjectName }}/{{ host.ProjectName }}.csproj", scaffold: true }
+  - { scope: host, template: program, path: "{{ v.backend }}/Hosts/{{ host.ProjectName }}/Program.cs", scaffold: true }
+  - { scope: host, template: appsettings, path: "{{ v.backend }}/Hosts/{{ host.ProjectName }}/appsettings.json", scaffold: true }
+  - { scope: host, template: appsettings_development, path: "{{ v.backend }}/Hosts/{{ host.ProjectName }}/appsettings.Development.json", scaffold: true }
+  - { scope: host, template: launch_settings, path: "{{ v.backend }}/Hosts/{{ host.ProjectName }}/Properties/launchSettings.json", scaffold: true }
+  - { scope: host, template: modules, path: "{{ v.backend }}/Hosts/{{ host.ProjectName }}/Modules.g.cs" }
+  - { scope: host, template: modules_props, path: "{{ v.backend }}/Hosts/{{ host.ProjectName }}/Modules.g.props" }

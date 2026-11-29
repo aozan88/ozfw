@@ -4,6 +4,7 @@
 // </auto-generated>
 // OzFw.Modular REST istemcisi: ApiResponse zarfını açar, PagedResult listeleri ve komut uçlarını tipli sunar.
 import { ayarlar } from "@/ayarlar";
+import { gelistirmeOturumu } from "./oturum.gen";
 
 /** Backend'in ApiResponse zarfındaki hata; `alanlar` doğrulama hatalarıdır (alan adı → mesajlar). */
 export class ApiHatasi extends Error {
@@ -72,8 +73,11 @@ function durumMesaji(durum: number): string {
   }
 }
 
-/** Tek istek: başarılıysa zarfın `data` alanını döner, değilse {@link ApiHatasi} fırlatır. */
-export async function istek<T>(yontem: "GET" | "POST" | "PUT" | "DELETE", yol: string, govde?: unknown, sorgu?: Sorgu): Promise<T> {
+/**
+ * Tek istek: başarılıysa zarfın `data` alanını döner, değilse {@link ApiHatasi} fırlatır. Geliştirmede 401 alınırsa
+ * geliştirme token'ı yenilenip istek bir kez tekrarlanır.
+ */
+export async function istek<T>(yontem: "GET" | "POST" | "PUT" | "DELETE", yol: string, govde?: unknown, sorgu?: Sorgu, tekrar = false): Promise<T> {
   const basliklar: Record<string, string> = { Accept: "application/json" };
   if (govde !== undefined) basliklar["Content-Type"] = "application/json";
   const token = ayarlar.token();
@@ -84,6 +88,7 @@ export async function istek<T>(yontem: "GET" | "POST" | "PUT" | "DELETE", yol: s
     headers: basliklar,
     body: govde === undefined ? undefined : JSON.stringify(govde),
   });
+  if (yanit.status === 401 && !tekrar && (await gelistirmeOturumu(true))) return istek<T>(yontem, yol, govde, sorgu, true);
 
   let zarf: Zarf<T> | undefined;
   try {

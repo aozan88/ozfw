@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "{{ host.Name }}": {
+      "commandName": "Project",
+      "launchBrowser": false,
+      "applicationUrl": "http://localhost:{{ host.Port }}",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -137,7 +139,11 @@ public static class PersistenceExtensions
                 $"'{moduleName}' modülü için bağlantı dizesi yok: ConnectionStrings:{moduleName} ya da ConnectionStrings:{DefaultConnectionStringName} tanımlayın.");
     }
 
-    /// <summary>Bekleyen migration'ları uygular (<c>Database:MigrateOnStartup=false</c> ise atlar).</summary>
+    /// <summary>
+    /// Bekleyen migration'ları uygular (<c>Database:MigrateOnStartup=false</c> ise atlar). Modülün hiç migration'ı yoksa
+    /// ve <c>Database:CreateTablesWithoutMigrations=true</c> ise (yalnızca geliştirme/prototip) modül şeması boşken
+    /// tabloları modelden oluşturur; şema doluysa dokunmaz.
+    /// </summary>
     public static async Task MigrateModuleAsync<TContext>(this IServiceProvider services, CancellationToken ct)
         where TContext : ModuleDbContext
     {
@@ -154,14 +160,51 @@ public static class PersistenceExtensions
             return;
         }
 
+        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(TContext).Name);
+        if (!context.Database.GetMigrations().Any())
+        {
+            if (configuration.GetValue("Database:CreateTablesWithoutMigrations", false))
+            {
+                await CreateTablesIfSchemaEmptyAsync(context, logger, ct);
+            }
+            else
+            {
+                logger.LogWarning(
+                    "{Context}: migration yok, tablolar oluşturulmadı. 'dotnet ef migrations add' ile migration alın ya da geliştirmede Database:CreateTablesWithoutMigrations=true verin.",
+                    typeof(TContext).Name);
+            }
+
+            return;
+        }
+
         var pending = (await context.Database.GetPendingMigrationsAsync(ct)).ToList();
         if (pending.Count == 0)
         {
             return;
         }
 
-        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(TContext).Name);
         logger.LogInformation("{Context}: {Count} migration uygulanıyor: {Migrations}", typeof(TContext).Name, pending.Count, pending);
         await context.Database.MigrateAsync(ct);
+    }
+
+    private static async Task CreateTablesIfSchemaEmptyAsync(ModuleDbContext context, ILogger logger, CancellationToken ct)
+    {
+        var creator = context.GetService<IRelationalDatabaseCreator>();
+        if (!await creator.ExistsAsync(ct))
+        {
+            await creator.CreateAsync(ct);
+        }
+
+        var tables = await context.Database
+            .SqlQuery<int>($"select count(*)::int as \"Value\" from information_schema.tables where table_schema = {context.Schema}")
+            .SingleAsync(ct);
+        if (tables > 0)
+        {
+            logger.LogInformation("{Context}: '{Schema}' şemasında tablolar var; migration olmadan değişiklik uygulanmaz.", context.GetType().Name, context.Schema);
+            return;
+        }
+
+        logger.LogWarning("{Context}: migration yok, '{Schema}' şemasının tabloları modelden oluşturuluyor (yalnızca geliştirme).", context.GetType().Name, context.Schema);
+        await creator.CreateTablesAsync(ct);
     }
 }

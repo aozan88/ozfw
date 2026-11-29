@@ -430,7 +430,7 @@ namespace OzFw.ScribanCodeGen.Code
                 Item = e.Ui?.Item ?? Naming.Humanize(e.Name),
                 DisplayField = e.Ui?.Display ?? (e.Numbering != null ? "Numara" : null) ?? fields.FirstOrDefault(f => f.Name is "Ad" or "Adi" or "Unvan" or "Baslik")?.Name
                                ?? fields.FirstOrDefault(f => f.IsString && f.Nullable == false)?.Name,
-                ListFieldNames = e.Ui?.List ?? fields.Where(f => f.Type is not TypeMap.Bytes && !(f.IsString && (f.MaxLength ?? 1000) > 200))
+                ListFieldNames = e.Ui?.List ?? fields.Where(f => f.Type is not TypeMap.Bytes && !(f.IsString && (f.MaxLength ?? 1000) > 200) && !(f.IsGuid && f.RefEntity == null))
                     .Take(6).Select(f => f.Name).ToList(),
                 NumaraLabel = e.Ui?.Labels?.GetValueOrDefault("Numara") ?? "Numara",
                 DurumLabel = e.Ui?.Labels?.GetValueOrDefault("Durum") ?? "Durum",

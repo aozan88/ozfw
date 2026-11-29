@@ -96,17 +96,47 @@ namespace OzFw.ScribanCodeGen.Code
             return (renderer.Inline(pack.Solution, null).Trim(), renderer.Inline(pack.SolutionFolder ?? "", null).Trim());
         }
 
+        /// <summary>Topolojiden host projeleri (paketin <c>scope: host</c> çıktıları; şablonlarda <c>t</c> ve <c>host</c>).</summary>
+        public static IReadOnlyList<GeneratedFile> GenerateHosts(PackDefinition pack, TopologyView topology)
+        {
+            var renderer = new PackRenderer(pack, null, topology);
+            var files = new List<GeneratedFile>();
+            foreach (var output in pack.Outputs)
+            {
+                List<object?> targets = output.Scope == "host" ? topology.Hosts.Cast<object?>().ToList() : [null];
+                foreach (var host in targets)
+                {
+                    if (output.When != null && !renderer.Condition(output.When, host))
+                        continue;
+                    var path = renderer.Inline(output.Path, host).Trim();
+                    var content = output.Raw ? renderer.Raw(output.Template) : renderer.Render(output.Template, host);
+                    files.Add(output.Scaffold ? new GeneratedFile(path, content, Scaffold: true) : new GeneratedFile(path, HeaderFor(path) + content));
+                }
+            }
+            return files;
+        }
+
+        public static (string Solution, string Folder)? SolutionTarget(PackDefinition pack, TopologyView topology)
+        {
+            if (string.IsNullOrWhiteSpace(pack.Solution))
+                return null;
+            var renderer = new PackRenderer(pack, null, topology);
+            return (renderer.Inline(pack.Solution, null).Trim(), renderer.Inline(pack.SolutionFolder ?? "", null).Trim());
+        }
+
         private sealed class PackRenderer
         {
             private readonly PackDefinition _pack;
-            private readonly ModuleView _module;
+            private readonly ModuleView? _module;
+            private readonly TopologyView? _topology;
             private readonly Dictionary<string, Template> _cache = new();
             private readonly ScriptObject _variables = new();
 
-            public PackRenderer(PackDefinition pack, ModuleView module)
+            public PackRenderer(PackDefinition pack, ModuleView? module, TopologyView? topology = null)
             {
                 _pack = pack;
                 _module = module;
+                _topology = topology;
                 foreach (var (name, expression) in pack.Variables)
                     _variables[name] = Inline(expression, null).Trim();
             }
@@ -150,7 +180,8 @@ namespace OzFw.ScribanCodeGen.Code
             private TemplateContext Context(object? entity)
             {
                 var globals = new ScriptObject();
-                globals.Import(new { m = _module, e = entity as EntityView, h = entity as ConsumerView, p = entity as ProjectionView }, renamer: member => member.Name);
+                globals.Import(new { m = _module, e = entity as EntityView, h = entity as ConsumerView, p = entity as ProjectionView, t = _topology, host = entity as HostView },
+                    renamer: member => member.Name);
                 globals["v"] = _variables;
                 globals.Import("relroot", new Func<string, string>(RelativeRoot));
                 var context = new TemplateContext { MemberRenamer = member => member.Name, StrictVariables = true };

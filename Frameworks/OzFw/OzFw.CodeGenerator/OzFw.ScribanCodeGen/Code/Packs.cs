@@ -18,7 +18,7 @@ namespace OzFw.ScribanCodeGen.Code
         /// <summary>PostgreSQL DDL hedefi (--only sql) bu pakette anlamlı mı (DB-first). Code-first paketlerde false.</summary>
         public bool Sql { get; set; }
 
-        /// <summary>backend (varsayılan; modelin 'pack'i) ya da frontend (modelin 'frontend'i; --only frontend).</summary>
+        /// <summary>backend (varsayılan; modelin 'pack'i), frontend (modelin 'frontend'i) ya da host (topolojiden host projeleri).</summary>
         public string Target { get; set; } = "backend";
 
         /// <summary>Ön yüz paketinin konuşabildiği backend paketleri (ör. modular-rest). Boşsa hepsi.</summary>
@@ -130,11 +130,11 @@ namespace OzFw.ScribanCodeGen.Code
 
                 pack.Directory = dir;
                 var problems = pack.Outputs
-                    .Where(o => o.Scope is not ("module" or "entity" or "consumer" or "projection") || string.IsNullOrWhiteSpace(o.Template) || string.IsNullOrWhiteSpace(o.Path))
-                    .Select(o => $"'{o.Template}': template/path zorunlu, scope module, entity, consumer ya da projection olmalı.")
+                    .Where(o => o.Scope is not ("module" or "entity" or "consumer" or "projection" or "host") || string.IsNullOrWhiteSpace(o.Template) || string.IsNullOrWhiteSpace(o.Path))
+                    .Select(o => $"'{o.Template}': template/path zorunlu, scope module, entity, consumer, projection ya da host olmalı.")
                     .ToList();
-                if (pack.Target is not ("backend" or "frontend"))
-                    problems.Add($"target '{pack.Target}' geçersiz (backend ya da frontend).");
+                if (pack.Target is not ("backend" or "frontend" or "host"))
+                    problems.Add($"target '{pack.Target}' geçersiz (backend, frontend ya da host).");
                 if (problems.Count > 0)
                     throw new ModelReadException($"{file}: " + string.Join(" ", problems));
 

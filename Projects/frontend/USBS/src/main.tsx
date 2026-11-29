@@ -8,10 +8,13 @@ import "primeicons/primeicons.css";
 import "primeflex/primeflex.css";
 import "./styles.css";
 import { routeTree } from "./routeTree.gen";
+import { gelistirmeOturumu } from "@/ozfw/oturum.gen";
 import { yeniQueryClient } from "@/ozfw/sorgu.gen";
 import { turkceYerelAyar } from "@/ozfw/yerel.gen";
 
 turkceYerelAyar();
+// Geliştirmede token yoksa Development host'undan alınır (üretim derlemesinde etkisiz)
+void gelistirmeOturumu();
 const queryClient = yeniQueryClient();
 const router = createRouter({ routeTree, defaultPreload: "intent" });
 

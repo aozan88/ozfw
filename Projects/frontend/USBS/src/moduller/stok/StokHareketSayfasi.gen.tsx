@@ -24,7 +24,7 @@ export function StokHareketSayfasi(props: SayfaOzellikleri) {
       oge={"Stok hareketi"}
       kaynak={stokHareketler}
       alanlar={stokHareketAlanlari}
-      kolonlar={["tarih", "stokKartiId", "depoId", "miktar", "kaynakBelgeId", "aciklama"]}
+      kolonlar={["tarih", "stokKartiId", "depoId", "miktar", "aciklama"]}
       govde={stokHareketGovdesi}
       okumaIzni={"stok.fis.okuma"}
       yazmaIzni={"stok.fis.yazma"}

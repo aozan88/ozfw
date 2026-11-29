@@ -124,6 +124,15 @@ satır tablosu, durum rozeti, komut düğmeleri, ters kayıt), lookup'lar, menü
 cd Projects/frontend/USBS && npm install && npm run dev    # /api → OZFW_API (varsayılan http://localhost:5000)
 ```
 
+**Tüm çözüm tek komutla (topoloji).** `ozfw.topology.yaml` modelleri ve hangi host'un hangi modülleri taşıdığını söyler;
+`--topology` tüm modülleri (backend + ön yüz) ve host projelerini üretir. Host geliştirmede tüm izinleri veren geçici bir
+kimlik (`POST /api/dev/token`) ve migration'sız tablo kurulumu ile hemen çalışır:
+
+```bash
+dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --topology samples/modular/ozfw.topology.yaml
+dotnet run --project Projects/backend/USBS/Hosts/USBS.Hosts.Api        # PostgreSQL: appsettings.Development.json
+```
+
 **Var olan veritabanından başlamak.** `import --from-db` PostgreSQL şemasını okuyup şema başına taslak YAML yazar
 (tanım/belge/defter tahmini, satır tabloları, numara serisi, projeksiyonlar, referanslar; gözden geçirilecek noktalar
 yorum olarak). Taslak gözden geçirildikten sonra yukarıdaki gibi üretilir:
@@ -157,6 +166,7 @@ Projects/backend/USBS/          Örnek uygulama
     Ornek                           Modelden üretilmiş örnek (classic-usbs)
   Modules/<Modül>/                Modüler modüller: <Kök>.Modules.<M> / .Contracts / .Tests
     Organizasyon, Stok              samples/modular/*.yaml modellerinden üretilmiş örnekler (modular-rest)
+  Hosts/USBS.Hosts.Api/           samples/modular/ozfw.topology.yaml'dan üretilmiş modüler monolit host'u
   USBS.AppHost/                   Servisleri tek noktadan çalıştırma (yeniden tasarlanacak)
   USBS.Tests/                     Framework, kod üretici ve EF/DDL tutarlılık testleri
 Projects/frontend/USBS/         Modüllerden üretilmiş ön yüz (react-prime; React + PrimeReact + TanStack)
