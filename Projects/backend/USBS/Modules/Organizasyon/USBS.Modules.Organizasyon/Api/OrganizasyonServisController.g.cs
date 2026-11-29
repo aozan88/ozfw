@@ -6,6 +6,7 @@
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OzFw.Modular.Security;
 using OzFw.Modular.Web;
 using USBS.Modules.Organizasyon.Infrastructure;
 
@@ -13,11 +14,11 @@ namespace USBS.Modules.Organizasyon.Api
 {
     /// <summary>
     /// Servisler arası uçlar (api/organizasyon/_servis): başka bir host'ta çalışan modüller bu modüle üretilen
-    /// USBS.Modules.Organizasyon.Client istemcisiyle buradan ulaşır (referans doğrulaması). Kimlik
-    /// doğrulaması gerekir: kullanıcının aktarılan token'ı ya da servis token'ı. OpenAPI dokümanında görünmez.
+    /// USBS.Modules.Organizasyon.Client istemcisiyle buradan ulaşır (referans doğrulaması). Yalnızca
+    /// servis token'ı kabul edilir (ServiceIdentity.PolicyName); kullanıcı token'ı 403 alır. OpenAPI dokümanında görünmez.
     /// </summary>
     [Route("_servis")]
-    [Authorize]
+    [Authorize(Policy = ServiceIdentity.PolicyName)]
     [ApiExplorerSettings(IgnoreApi = true)]
     internal sealed class OrganizasyonServisController : ApiControllerBase
     {

@@ -393,6 +393,34 @@ public sealed class StokModuleTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Servis_uclari_yalnizca_servis_tokenini_kabul_eder_servis_tokeninin_modul_izni_yoktur()
+    {
+        var servis = ServiceIdentity.CreateToken(new JwtOptions { SecretKey = SecretKey }, "stok-api", TimeSpan.FromMinutes(5));
+        async Task<HttpStatusCode> Durum(string url, string? token = null)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            if (token != null)
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await _client.SendAsync(request, Ct);
+            return response.StatusCode;
+        }
+
+        var referans = $"/api/organizasyon/_servis/referans/Depo/{_depo}";
+        var sorgu = $"/api/stok/_servis/sorgular/stok-bakiyesi?stokKartiId={Guid.NewGuid()}&depoId={_depo}";
+
+        // Kullanıcı token'ı (tüm izinleri olsa bile) servis uçlarını açmaz
+        Assert.Equal(HttpStatusCode.Forbidden, await Durum(referans));
+        Assert.Equal(HttpStatusCode.Forbidden, await Durum(sorgu));
+
+        // Servis token'ı servis uçlarını açar
+        Assert.Equal(HttpStatusCode.OK, await Durum(referans, servis));
+        Assert.Equal(HttpStatusCode.OK, await Durum(sorgu, servis));
+
+        // ... ama modül uçlarında hiçbir izni yoktur
+        Assert.Equal(HttpStatusCode.Forbidden, await Durum("/api/organizasyon/depolar", servis));
+    }
+
+    [Fact]
     public async Task Modul_openapi_dokumani_uretilen_uclari_icerir()
     {
         var json = await _client.GetStringAsync("/openapi/stok.json", Ct);

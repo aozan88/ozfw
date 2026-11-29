@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OzFw.Modular.Security;
 using OzFw.Modular.Web;
 {{~ if m.HasQueries ~}}
 using {{ v.ns }}.Contracts;
@@ -10,11 +11,11 @@ namespace {{ v.ns }}.Api
 {
     /// <summary>
     /// Servisler arası uçlar ({{ m.RoutePrefix }}/_servis): başka bir host'ta çalışan modüller bu modüle üretilen
-    /// {{ v.ns }}.Client istemcisiyle buradan ulaşır (referans doğrulaması{{ if m.HasQueries }}, Contracts sorguları{{ end }}). Kimlik
-    /// doğrulaması gerekir: kullanıcının aktarılan token'ı ya da servis token'ı. OpenAPI dokümanında görünmez.
+    /// {{ v.ns }}.Client istemcisiyle buradan ulaşır (referans doğrulaması{{ if m.HasQueries }}, Contracts sorguları{{ end }}). Yalnızca
+    /// servis token'ı kabul edilir (ServiceIdentity.PolicyName); kullanıcı token'ı 403 alır. OpenAPI dokümanında görünmez.
     /// </summary>
     [Route("_servis")]
-    [Authorize]
+    [Authorize(Policy = ServiceIdentity.PolicyName)]
     [ApiExplorerSettings(IgnoreApi = true)]
     internal sealed class {{ m.Name }}ServisController : ApiControllerBase
     {

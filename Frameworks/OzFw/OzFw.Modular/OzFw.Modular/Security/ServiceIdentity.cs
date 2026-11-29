@@ -2,7 +2,6 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -11,13 +10,17 @@ using Microsoft.IdentityModel.Tokens;
 namespace OzFw.Modular.Security;
 
 /// <summary>
-/// Servisler arası çağrı kimliği (mikroservis topolojisi): Contracts HTTP istemcileri kullanıcının token'ını aktarır;
-/// kullanıcı yoksa (olay işleyicisi, arka plan işi) ortak JWT anahtarıyla imzalı kısa ömürlü bir servis token'ı kullanır.
-/// Servis token'ı <see cref="ClaimType"/> taşır ve izin denetiminden geçer (servisler birbirine güvenir).
+/// Servisler arası çağrı kimliği (mikroservis topolojisi): Contracts HTTP istemcileri, ortak JWT anahtarıyla imzalı kısa
+/// ömürlü bir servis token'ı kullanır. Servis token'ı <see cref="ClaimType"/> taşır ve yalnızca servis uçlarını
+/// (<see cref="PolicyName"/>; modüllerin <c>_servis</c> uçları) açar: modül uçlarında hiçbir izni yoktur. Kullanıcı
+/// token'ı da servis uçlarını açmaz; kullanıcının izni çağıran modülün kendi ucunda zaten denetlenmiştir.
 /// </summary>
 public static class ServiceIdentity
 {
     public const string ClaimType = "ozfw_servis";
+
+    /// <summary>Servis uçlarının yetki politikası: kimliği doğrulanmış ve <see cref="ClaimType"/> taşıyan istekler.</summary>
+    public const string PolicyName = "ozfw-servis";
 
     public static string CreateToken(JwtOptions jwt, string serviceName, TimeSpan lifetime) =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
@@ -40,9 +43,10 @@ public static class ServiceIdentity
 }
 
 /// <summary>
-/// Contracts HTTP istemcilerinin işleyicisi: gelen isteğin Authorization başlığını aktarır, yoksa servis token'ı ekler.
+/// Contracts HTTP istemcilerinin işleyicisi: isteğe servis token'ı ekler (süresi dolmadan yenilenir). Kullanıcının
+/// token'ı aktarılmaz: servis uçları yalnızca servis token'ını kabul eder.
 /// </summary>
-public sealed class ServiceAuthenticationHandler(IHttpContextAccessor accessor, IOptions<JwtOptions> jwt, IHostEnvironment environment) : DelegatingHandler
+public sealed class ServiceAuthenticationHandler(IOptions<JwtOptions> jwt, IHostEnvironment environment) : DelegatingHandler
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
     private string? _token;
@@ -50,13 +54,7 @@ public sealed class ServiceAuthenticationHandler(IHttpContextAccessor accessor, 
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        if (request.Headers.Authorization is null)
-        {
-            var incoming = accessor.HttpContext?.Request.Headers.Authorization.ToString();
-            request.Headers.Authorization = !string.IsNullOrEmpty(incoming) && AuthenticationHeaderValue.TryParse(incoming, out var header)
-                ? header
-                : new AuthenticationHeaderValue("Bearer", ServiceToken());
-        }
+        request.Headers.Authorization ??= new AuthenticationHeaderValue("Bearer", ServiceToken());
         return base.SendAsync(request, cancellationToken);
     }
 

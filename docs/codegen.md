@@ -516,11 +516,27 @@ hosts:
 
 | Üretilen | Nerede | Ne yapar |
 |---|---|---|
-| Contracts HTTP istemcisi | `Modules/<M>/<Kök>.Modules.<M>.Client/` (yalnızca başka host'tan çağrılan modüller için) | `IExternalReferenceValidator` (ref doğrulaması) ve varsa `I<M>Sorgulari`'nın HTTP uygulaması; `Add<M>Client` adresi `Servisler:<M>`'den okur. Kullanıcının token'ını aktarır, kullanıcı yoksa (olay işleyicisi) kısa ömürlü servis token'ı kullanır |
-| Servis uçları | her modülde `Api/<M>ServisController.g.cs` | `api/<m>/_servis/referans/{varlık}/{id}`, `api/<m>/_servis/sorgular/<sorgu>`; kimlik ister, OpenAPI'de görünmez, gateway dışarı açmaz |
+| Contracts HTTP istemcisi | `Modules/<M>/<Kök>.Modules.<M>.Client/` (yalnızca başka host'tan çağrılan modüller için) | `IExternalReferenceValidator` (ref doğrulaması) ve varsa `I<M>Sorgulari`'nın HTTP uygulaması; `Add<M>Client` adresi `Servisler:<M>`'den okur. İsteklere kısa ömürlü servis token'ı ekler (kullanıcının izni çağıran modülün kendi ucunda zaten denetlenmiştir) |
+| Servis uçları | her modülde `Api/<M>ServisController.g.cs` | `api/<m>/_servis/referans/{varlık}/{id}`, `api/<m>/_servis/sorgular/<sorgu>`; yalnızca servis token'ı (`ServiceIdentity.PolicyName`), kullanıcı token'ı 403; OpenAPI'de görünmez, gateway dışarı açmaz. Servis token'ının modül uçlarında hiçbir izni yoktur |
 | Host kayıtları | `Modules.g.cs` | `HostModules.Remote` (başka host'taki bağımlılıklar; `ModuleRegistry` bunları var sayar) ve `AddTopology`: istemciler + `transport: rabbitmq` ise `AddOzFwRabbitMq` |
 | Gateway | `Hosts/<Kök>.Gateway/` | YARP; `gateway.g.json` (her üretimde): `/api/<modül>/**` ve `/openapi/<modül>.json` → modülün host'u, `/api/auth`, `/api/dev` → ilk host. Ön yüz tek adrese gider: `OZFW_API=http://localhost:5000` |
-| Dağıtım | `deploy/docker-compose.yml`, `deploy/Dockerfile` | Host'lar + gateway + PostgreSQL + RabbitMQ; servis adresleri ve küme hedefleri ortam değişkenleriyle |
+| Dağıtım | `deploy/docker-compose.yml`, `deploy/Dockerfile` | Host'lar + gateway + PostgreSQL + RabbitMQ; servis adresleri ve küme hedefleri ortam değişkenleriyle. Dışarıya yalnızca gateway açılır (RabbitMQ yönetim arayüzü yalnızca 127.0.0.1) |
+
+**Güvenlik notu:** tüm servisler tek bir JWT imza anahtarını paylaşır (servis token'ı da bununla imzalanır). Referans ve
+geliştirme kurulumu için yeterlidir; üretimde asimetrik anahtarlar ve bir gizli bilgi deposu kullanın.
+
+**İstemci dayanıklılığı (1.0.1):** üretilen istemciler `AddOzFwServiceClient` ile kaydedilir (adres, servis token'ı ve
+dayanıklılık tek yerde). Varsayılan, `Microsoft.Extensions.Http.Resilience`'ın standart hattıdır: geçici hatalarda
+(5xx, 408, 429, bağlantı hatası, zaman aşımı) üstel bekleme ve titreşimle 3 yeniden deneme, deneme başına 10 sn, toplam
+30 sn, hata oranı yükselince devre kesici. Yalnızca güvenli yöntemler (GET, HEAD ...) yeniden denenir. Ayarlar
+`Servisler:Dayaniklilik` bölümünden ezilir:
+
+```json
+"Servisler": {
+  "Organizasyon": "http://localhost:5001/",
+  "Dayaniklilik": { "Retry": { "MaxRetryAttempts": 5 }, "TotalRequestTimeout": { "Timeout": "00:01:00" } }
+}
+```
 
 **Olay taşıma (`OzFw.Modular.RabbitMq`):** outbox dağıtıcısı olayı `ozfw.olaylar` topic exchange'ine yayımlar
 (yönlendirme anahtarı olay tipinin tam adı, kalıcı mesaj, yayıncı onayı); her host `ozfw.<servis>` kuyruğuna yalnızca
@@ -542,5 +558,5 @@ docker compose -f Projects/backend/USBS/deploy/docker-compose.yml up --build
 Manifest anahtarı topoloji dosyası başınadır (`#hosts`, `#hosts:mikroservis`): monolit ve mikroservis topolojileri aynı
 repoda yan yana üretilebilir.
 
-Şimdilik üretilmeyenler: istemcilerde yeniden deneme / devre kesici politikası, Kafka taşıması, host başına ayrı
+Şimdilik üretilmeyenler: Kafka taşıması, host başına ayrı
 veritabanı (compose'ta host'lar tek veritabanını ayrı şemalarla paylaşır), `ozfw up`.

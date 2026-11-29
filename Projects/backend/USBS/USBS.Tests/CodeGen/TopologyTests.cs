@@ -157,11 +157,11 @@ public class TopologyTests
         Assert.Contains("internal sealed class OrganizasyonReferansIstemcisi(HttpClient http) : IExternalReferenceValidator", istemci);
         Assert.Contains("module == \"Organizasyon\" && entity is \"Depo\";", istemci);
         Assert.Contains("$\"api/organizasyon/_servis/referans/{Uri.EscapeDataString(entity)}/{id}\"", istemci);
-        Assert.Contains(".AddHttpMessageHandler<ServiceAuthenticationHandler>()", istemci);
+        Assert.Contains("services.AddOzFwServiceClient<OrganizasyonReferansIstemcisi>(configuration, \"Organizasyon\");", istemci);
 
         var rotalar = Dosya("Hosts/USBS.Gateway/gateway.g.json");
-        Assert.Contains("\"stok\": { \"ClusterId\": \"stok-api\", \"Match\": { \"Path\": \"/api/stok/{**yol}\" } }", rotalar);
-        Assert.Contains("\"organizasyon-api\": { \"Destinations\": { \"d1\": { \"Address\": \"http://localhost:5001/\" } } }", rotalar);
+        Assert.Contains("\"stok\": { \"ClusterId\": \"StokApi\", \"Match\": { \"Path\": \"/api/stok/{**yol}\" } }", rotalar);
+        Assert.Contains("\"OrganizasyonApi\": { \"Destinations\": { \"d1\": { \"Address\": \"http://localhost:5001/\" } } }", rotalar);
         System.Text.Json.JsonDocument.Parse(rotalar).Dispose();
         Assert.Contains("\"applicationUrl\": \"http://localhost:5000\"", Dosya("Hosts/USBS.Gateway/Properties/launchSettings.json"));
 
@@ -169,7 +169,9 @@ public class TopologyTests
         Assert.Contains("context: ../../../..", compose);
         Assert.Contains("Servisler__Organizasyon: http://organizasyon-api:8080/", compose);
         Assert.Contains("RabbitMq__Service: stok-api", compose);
-        Assert.Contains("ReverseProxy__Clusters__stok-api__Destinations__d1__Address: http://stok-api:8080/", compose);
+        Assert.Contains("ReverseProxy__Clusters__StokApi__Destinations__d1__Address: http://stok-api:8080/", compose);
+        Assert.Contains("command: [\"USBS.Hosts.StokApi.dll\"]", compose);
+        Assert.DoesNotContain("\"5002:8080\"", compose);   // yalnızca gateway dışarı açılır
         Assert.Contains("rabbitmq:4.0-management", compose);
 
         // Tek host'ta istemci, gateway ve compose üretilmez
