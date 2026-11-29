@@ -375,6 +375,20 @@ konvansiyonları justERP'yle aynı (`timestamptz`, `created_at`, `is_deleted`); 
 **Ertelenenler:** `ApplyQuery` filtre ucu (Aşama 4'te liste ekranlarıyla birlikte), istemciden gelen sürümle iyimser kilit,
 numara serisinde şube kapsamı, classic-usbs konvansiyon profili. Sıradaki: Aşama 3 (`--from-db`) ya da Aşama 4 (frontend pack).
 
+**Aşama 3 uygulandı (`feature/from-db`, 29 Kasım 2026):** `import --from-db <bağlantı | env:AD>` PostgreSQL kataloğunu
+(`pg_catalog`: tablo, kolon, PK, FK + `ON DELETE`, tekil kısıt/index + kısmi koşul, açıklamalar) okur ve şema başına taslak
+YAML yazar; kod üretmez, var olan taslağın üzerine `--force` olmadan yazmaz. Kind tahmini §4'teki gibi (satır tablosu →
+`belge` + `lines`, `numara` → `numbering`, `ters_kaydi_id` ya da hareket adı + tarih → `defter`) ve ek olarak defterin alt
+kümesi olan tablo → `projections`. Taban kolonları hedef pakete göre atlanır; FK'sız `x_id` kolonu başka şemadaki tek `x`
+tablosuyla eşleşirse modüller arası `ref` tahmin edilir (OzFW modüller arası FK üretmediği için kendi şemasını geri
+okuyabilmek bunu gerektirir). Şemayı değiştirebilecek her nokta (`id` olmayan PK, desteklenmeyen tip, enum, modüller arası
+FK, ifadeli index ...) taslakta `# UYARI:` olarak yazılır; taslak okuyucu ve paket kurallarıyla doğrulanır. Gerçek
+PostgreSQL testi (`OZFW_TEST_POSTGRES` varsa): Organizasyon + Stok'un EF şeması kurulup geri okununca `stok.yaml` ile alan
+alan aynı model çıkıyor (durumlar/komutlar/izinler hariç; bunlar şemada yok). **Ertelenenler:** MSSQL/MySQL okuyucusu,
+`description`'ların üretilen EF eşlemesine yazılması (`HasComment`; şu an açıklamalar şemaya gitmediği için OzFW'nin
+kendi şemasından geri okunamıyor), var olan taslağa birleştirme (şimdilik üzerine yazma ya da atlama). Sıradaki: Aşama 4
+(frontend pack).
+
 Toplam ~13-19 hafta. **Asgari değerli dilim** (aşama 0-2 + 6, frontend'siz, monolit-only): ~7-10 hafta; justERP'de
 kalan tanım tablolarını ve belge iskeletlerini üretmeye yeter.
 

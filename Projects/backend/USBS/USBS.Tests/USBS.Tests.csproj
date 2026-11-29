@@ -16,6 +16,9 @@
     <ProjectReference Include="..\USBS.AppHost\USBS.AppHost.csproj" />
     <ProjectReference Include="..\..\..\..\Frameworks\OzFw\OzFw.CodeGenerator\OzFw.ScribanCodeGen\OzFw.ScribanCodeGen.csproj" />
     <ProjectReference Include="..\USBS.Services\Ornek\USBS.Ornek.Data\USBS.Ornek.Data.csproj" />
+    <!-- DbImportTests (gerçek PostgreSQL): modüllerin EF şeması, tasarım zamanı fabrikasıyla -->
+    <ProjectReference Include="..\Modules\Stok\USBS.Modules.Stok\USBS.Modules.Stok.csproj" />
+    <ProjectReference Include="..\Modules\Organizasyon\USBS.Modules.Organizasyon\USBS.Modules.Organizasyon.csproj" />
   </ItemGroup>
 
   <ItemGroup>

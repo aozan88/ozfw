@@ -42,6 +42,7 @@ namespace OzFw.ScribanCodeGen.Cli
               --export-model  Normalize edilmiş modeli JSON olarak yazar (diyagram/CSV → ara model dönüşümü)
 
             Üretilen dosyaların özetleri <root>/.ozfw/manifest.json'da tutulur. Model: docs/codegen.md
+            Veritabanından taslak model: OzFw.ScribanCodeGen import --from-db <bağlantı> (import --help)
             """;
 
         public static int Run(string[] args, TextWriter? output = null, TextWriter? error = null)
@@ -51,10 +52,13 @@ namespace OzFw.ScribanCodeGen.Cli
             output ??= Console.Out;
             error ??= Console.Error;
 
+            if (args.Length > 0 && args[0] == "import")
+                return ImportCli.Run(args[1..], output, error);
+
             Dictionary<string, string?> options;
             try
             {
-                options = ParseArgs(args);
+                options = ParseArgs(args, GenerateFlags, GenerateValued);
             }
             catch (ArgumentException ex)
             {
@@ -282,10 +286,11 @@ namespace OzFw.ScribanCodeGen.Cli
             }
         }
 
-        private static Dictionary<string, string?> ParseArgs(string[] args)
+        private static readonly string[] GenerateFlags = ["dry-run", "check", "help", "force", "no-sln"];
+        private static readonly string[] GenerateValued = ["model", "root", "only", "module", "schema", "namespace", "export-model", "api-port", "pack"];
+
+        internal static Dictionary<string, string?> ParseArgs(string[] args, IReadOnlyCollection<string> flags, IReadOnlyCollection<string> valued)
         {
-            var flags = new HashSet<string> { "dry-run", "check", "help", "force", "no-sln" };
-            var valued = new HashSet<string> { "model", "root", "only", "module", "schema", "namespace", "export-model", "api-port", "pack" };
             var result = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
 
             for (var i = 0; i < args.Length; i++)

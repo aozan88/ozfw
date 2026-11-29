@@ -153,6 +153,63 @@ Diyagram ve CSV'de `snake_case` / `UPPER` adlar PascalCase'e çevrilir (`ust_kat
 BaseEntity kolonları (`id`, `olusturulma_tarihi` ...) yazılabilir, okuyucu bunları atlar. İlişkiler yalnızca
 hedefin `id` kolonuna olabilir; çoka-çok ilişki için ara entity tanımlanmalıdır.
 
+## Veritabanından taslak model (`import --from-db`)
+
+Var olan bir PostgreSQL veritabanını okur ve **şema başına bir taslak YAML** yazar (şema = modül). Komut kod üretmez:
+taslak gözden geçirilir, şemada bulunmayan bilgiler eklenir, sonra normal üretime (`--model`) verilir.
+
+```bash
+# Parolayı komut geçmişine yazmamak için bağlantı dizesi ortam değişkeninden okunabilir
+export OZFW_DB="Host=localhost;Database=erp;Username=...;Password=..."
+dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- import --from-db env:OZFW_DB --out model/
+dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- import --from-db env:OZFW_DB --schemas stok --out -   # stdout
+dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --model model/stok.yaml --dry-run
+```
+
+Seçenekler: `--schemas a,b` (varsayılan: kullanıcı tablosu olan tüm şemalar), `--pack` (varsayılan `modular-rest`;
+taban kolonlarını, desteklenen kind'ları ve modüller arası ref kuralını belirler), `--namespace`, `--force` (var olan
+taslağın üzerine yazar; varsayılan olarak var olan dosyaya dokunulmaz), `--dry-run`. Bağlantı yalnızca okur; çıktıda
+parola gösterilmez.
+
+Okunanlar (`pg_catalog`): tablolar (bölüm ve eklenti tabloları hariç), kolonlar, PK, FK (`ON DELETE` dahil), tekil kısıt
+ve tekil index'ler (kısmi koşul ve ifade bilgisiyle), tablo/kolon açıklamaları (`COMMENT ON` → `description`).
+OzFW'nin kendi tabloları (`outbox_messages`, `outbox_consumers`, `inbox_messages`, `number_series`, migration geçmişi)
+atlanır.
+
+**Kind tahmini** (gerekçe taslakta yorum olarak yazılır):
+
+| Durum | Sonuç |
+|---|---|
+| `<başlık>_satiri` / `_satir` / `_kalemi` / `_detay` / `_line` / `_item` adlı, başlığa FK'lı tablo | başlık `kind: belge`, tablo onun `lines`'ı; başlık FK'sı ve `sira` kolonu üretilir, modele alınmaz |
+| Belgede `numara` (string) kolonu | `numbering: { series: <tahmin>, dateField: <tarih> }`; seri öneki ad baş harflerinden (MalzemeFisi → MF), düzeltin |
+| `ters_kaydi_id` kolonu | `kind: defter` (kesin) |
+| Adı `hareket` / `defter` / `ledger` / `journal` / `movement` / `transaction` içeren, tarih kolonlu tablo | `kind: defter` (tahmin) |
+| Kolonları bir defterin alt kümesi olan (gruplama + decimal toplam), FK ile referans verilmeyen tablo | o defterin `projections` öğesi |
+| Diğerleri | `tanim` |
+
+**Eşleme:** taban kolonları pakete göre atlanır (modular-rest: `id`, `created_at`, `created_by`, `updated_at`,
+`updated_by`, `is_deleted`; eksik olanlar not edilir, ilk migration ekler). Aynı şemaya FK → `ref(X)` (`ON DELETE`
+restrict değilse `onDelete`); başka şemaya FK → `ref(Modul.X)` + `dependsOn` (uyarı: modüller arası ref FK üretmez,
+migration bu FK'yı kaldırır). FK'sı olmayan `x_id` uuid kolonu için başka bir şemada tek `x` tablosu varsa
+`ref(Modul.X)` tahmin edilir (OzFW'nin modüller arası referansları böyle saklanır); aynı şemada ise yalnızca not
+düşülür (ref FK ekleyeceği için). Tekil anahtarlar `unique`'e, `ad` / `unvan` / `kod` gibi alan `ui.display`'e gider.
+Adı türetilen snake_case'e uymayan tablo/kolon (`"KOD"`, `MalzemeFisi`) `table:` / `column:` ile birebir korunur.
+
+**Uyarılar** (`# UYARI:` satırları; üretilen kodun migration'ı şemayı değiştirebilir): `id` olmayan ya da uuid olmayan
+PK (üretilen kod uuid `id` kullanır; bileşik PK tekil anahtar olur), desteklenmeyen tipler (`jsonb`, `time`, diziler ...
+string alınır), PostgreSQL enum, `char(n)`, `money`, `real`, paketin beklemediği `timestamp` türü (modular-rest
+`timestamptz`, classic-usbs `timestamp`), identity/generated kolonlar, bileşik FK, ifadeli ya da soft-delete dışı koşullu
+tekil index, `ON DELETE SET DEFAULT`.
+
+**Taslağa elle eklenenler:** `states` ve `commands` (belgede örnek yorum olarak durur; `durum` kolonu varsa alan olarak
+alınır, states yazılınca silinir), `events` (`raises`, `consumes`), `queries`, `permissions` ve aggregate izinleri,
+`displayName`, `route`, `ui.list`. Komut taslağı yazdıktan sonra okuyucu ve paket kurallarıyla doğrular; geçmeyen taslak
+için hata listesini gösterir (dosya yine yazılır).
+
+**Doğrulama:** `USBS.Tests` içindeki `DbImportTests`, `OZFW_TEST_POSTGRES` ortam değişkeni (veritabanı oluşturabilen bir
+bağlantı) tanımlıysa Organizasyon ve Stok modüllerinin EF şemasını geçici bir veritabanına kurar, geri okur ve
+`samples/modular/stok.yaml` ile alan alan aynı modelin çıktığını doğrular (değişken yoksa test atlanır).
+
 ## Üretilen DDL
 
 - `sql/<modul>/_all.sql`: şema + tüm tablolar, FK bağımlılık sırasıyla (önce referans verilenler).
