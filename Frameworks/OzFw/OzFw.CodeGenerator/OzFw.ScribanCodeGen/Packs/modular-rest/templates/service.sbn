@@ -5,6 +5,9 @@ using OzFw.Modular;
 {{~ if e.NeedsExternalReferences ~}}
 using OzFw.Modular.Modules;
 {{~ end ~}}
+{{~ if e.HasNumbering ~}}
+using OzFw.Modular.Persistence;
+{{~ end ~}}
 using OzFw.Modular.Validation;
 {{~ if e.HasStates || e.HasCommands ~}}
 using {{ v.ns }}.Contracts;
@@ -21,13 +24,13 @@ namespace {{ v.ns }}.Application
     internal sealed partial class {{ e.Name }}Servisi({{ m.DbContextClass }} db, IValidator<{{ e.Name }}Kaydet> validator{{ if e.NeedsExternalReferences }}, ExternalReferences referanslar{{ end }})
     {
         private static readonly Expression<Func<{{ e.Name }}, {{ e.Name }}Dto>> Projeksiyon = x =>
-            new {{ e.Name }}Dto({{ e.DtoArgsX }}{{ if e.HasStates }}, x.Durum{{ end }}{{ if e.HasLines }}, x.Satirlar.OrderBy(s => s.Sira).Select(s => new {{ e.Lines.Name }}Dto(s.Id, s.Sira, {{ e.Lines.ArgsS }})).ToList(){{ end }});
+            new {{ e.Name }}Dto({{ e.FullDtoArgsX }}{{ if e.HasLines }}, x.Satirlar.OrderBy(s => s.Sira).Select(s => new {{ e.Lines.Name }}Dto(s.Id, s.Sira, {{ e.Lines.ArgsS }})).ToList(){{ end }});
 
         private static readonly Func<{{ e.Name }}, {{ e.Name }}Dto> Donustur = Projeksiyon.Compile();
 {{~ if e.HasLines ~}}
 
         private static readonly Expression<Func<{{ e.Name }}, {{ e.Name }}ListeDto>> ListeProjeksiyonu = x =>
-            new {{ e.Name }}ListeDto({{ e.DtoArgsX }}{{ if e.HasStates }}, x.Durum{{ end }});
+            new {{ e.Name }}ListeDto({{ e.FullDtoArgsX }});
 {{~ end ~}}
 
         public async Task<PagedResult<{{ e.ListDto }}>> ListeleAsync(PageRequest istek, CancellationToken ct)
@@ -46,16 +49,91 @@ namespace {{ v.ns }}.Application
             return dto;
         }
 
+{{~ if e.IsDefter ~}}
+        public async Task<Result<{{ e.Name }}Dto>> OlusturAsync({{ e.Name }}Kaydet istek, CancellationToken ct)
+        {
+            var sonuc = await EkleAsync(istek, ct);
+            if (sonuc.IsFailure)
+                return sonuc.Error!;
+
+            await db.SaveChangesAsync(ct);
+            return Donustur(sonuc.Value);
+        }
+
+        /// <summary>
+        /// Doğrular, ekler ve projeksiyonları günceller; kaydetmez (çağıranın iş birimine katılır). Olay işleyicileri
+        /// birden çok kaydı tek SaveChanges ile yazmak için bunu kullanır.
+        /// </summary>
+        internal async Task<Result<{{ e.Name }}>> EkleAsync({{ e.Name }}Kaydet istek, CancellationToken ct)
+        {
+            if (await DogrulaAsync(null, istek, ct) is { } hata)
+                return hata;
+
+            var kayit = new {{ e.Name }}({{ e.ArgsIstek }});
+            db.{{ e.DbSetName }}.Add(kayit);
+            await ProjeksiyonlariGuncelleAsync(kayit, ct);
+            return kayit;
+        }
+
+        /// <summary>Kaydı ters kayıtla düzeltir: decimal alanlar eksi işaretli yeni kayıt (kaynak değişmez).</summary>
+        public async Task<Result<{{ e.Name }}Dto>> TersKayitAsync(Guid id, CancellationToken ct)
+        {
+            var sonuc = await TersKaydiEkleAsync(id, ct);
+            if (sonuc.IsFailure)
+                return sonuc.Error!;
+
+            await db.SaveChangesAsync(ct);
+            return Donustur(sonuc.Value);
+        }
+
+        /// <summary>Ters kaydı ekler ve projeksiyonları günceller; kaydetmez.</summary>
+        internal async Task<Result<{{ e.Name }}>> TersKaydiEkleAsync(Guid id, CancellationToken ct)
+        {
+            var kaynak = await db.{{ e.DbSetName }}.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (kaynak is null)
+                return Bulunamadi();
+            if (kaynak.TersKaydiId is not null)
+                return Error.Conflict("{{ e.ErrorPrefix }}.ters-kaydin-tersi", "Ters kayıt yeniden ters çevrilemez.");
+            if (db.{{ e.DbSetName }}.Local.Any(x => x.TersKaydiId == id) || await db.{{ e.DbSetName }}.AnyAsync(x => x.TersKaydiId == id, ct))
+                return Error.Conflict("{{ e.ErrorPrefix }}.zaten-ters-kayitli", "Bu kaydın ters kaydı zaten var.");
+
+            var ters = kaynak.TersKaydiOlustur();
+            db.{{ e.DbSetName }}.Add(ters);
+            await ProjeksiyonlariGuncelleAsync(ters, ct);
+            return ters;
+        }
+
+        private async Task ProjeksiyonlariGuncelleAsync({{ e.Name }} kayit, CancellationToken ct)
+        {
+{{~ for p in e.Projections ~}}
+            var {{ p.Var }} = db.{{ p.DbSetName }}.Local.FirstOrDefault(x => {{ p.MatchKayit }})
+                ?? await db.{{ p.DbSetName }}.FirstOrDefaultAsync(x => {{ p.MatchKayit }}, ct);
+            if ({{ p.Var }} is null)
+            {
+                {{ p.Var }} = new {{ p.Name }}({{ p.ByArgsKayit }});
+                db.{{ p.DbSetName }}.Add({{ p.Var }});
+            }
+            {{ p.Var }}.Ekle(kayit);
+{{~ end ~}}
+{{~ if !e.HasProjections ~}}
+            await Task.CompletedTask;
+{{~ end ~}}
+        }
+{{~ else ~}}
         public async Task<Result<{{ e.Name }}Dto>> OlusturAsync({{ e.Name }}Kaydet istek, CancellationToken ct)
         {
             if (await DogrulaAsync(null, istek, ct) is { } hata)
                 return hata;
 
-            var kayit = new {{ e.Name }}({{ e.ArgsIstek }}{{ if e.HasLines }}, Satirlar(istek){{ end }});
+{{~ if e.HasNumbering ~}}
+            var numara = await db.NextNumberAsync("{{ e.NumberingSeries }}", {{ e.NumberingYear }}, {{ e.NumberingDigits }}, ct);
+{{~ end ~}}
+            var kayit = new {{ e.Name }}({{ if e.HasNumbering }}numara, {{ end }}{{ e.ArgsIstek }}{{ if e.HasLines }}, Satirlar(istek){{ end }});
             db.{{ e.DbSetName }}.Add(kayit);
             await db.SaveChangesAsync(ct);
             return Donustur(kayit);
         }
+{{~ end ~}}
 {{~ if e.IsMutable ~}}
 
         public async Task<Result<{{ e.Name }}Dto>> GuncelleAsync(Guid id, {{ e.Name }}Kaydet istek, CancellationToken ct)
@@ -180,7 +258,30 @@ namespace {{ v.ns }}.Application
 {{~ for f in e.SortableFields ~}}
             "{{ f.SortKey }}" => istek.Desc ? sorgu.OrderByDescending(x => x.{{ f.Name }}).ThenBy(x => x.Id) : sorgu.OrderBy(x => x.{{ f.Name }}).ThenBy(x => x.Id),
 {{~ end ~}}
+{{~ if e.HasNumbering ~}}
+            "numara" => istek.Desc ? sorgu.OrderByDescending(x => x.Numara) : sorgu.OrderBy(x => x.Numara),
+{{~ end ~}}
             _ => istek.Desc ? sorgu.OrderByDescending(x => x.Id) : sorgu.OrderBy(x => x.Id)
         };
     }
+{{~ for p in e.Projections ~}}
+
+    /// <summary>{{ p.Name }} okuma servisi (projeksiyon yalnızca {{ e.Name }} eklenince değişir).</summary>
+    internal sealed partial class {{ p.Name }}Servisi({{ m.DbContextClass }} db)
+    {
+        public async Task<PagedResult<{{ p.Name }}Dto>> ListeleAsync(PageRequest istek, {{ p.FilterParams }}, CancellationToken ct)
+        {
+            var sorgu = db.{{ p.DbSetName }}.AsNoTracking();
+{{~ for f in p.By ~}}
+            if ({{ f.ParamName }} is not null)
+                sorgu = sorgu.Where(x => x.{{ f.Name }} == {{ f.ParamName }});
+{{~ end ~}}
+
+            var toplam = await sorgu.CountAsync(ct);
+            var kayitlar = await sorgu.OrderBy(x => x.Id).Skip(istek.Skip).Take(istek.SafePageSize)
+                .Select(x => new {{ p.Name }}Dto({{ p.DtoArgsX }})).ToListAsync(ct);
+            return new PagedResult<{{ p.Name }}Dto>(kayitlar, toplam, istek.SafePage, istek.SafePageSize);
+        }
+    }
+{{~ end ~}}
 }

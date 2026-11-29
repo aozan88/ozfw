@@ -21,6 +21,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\..\..\Frameworks\OzFw\OzFw.Modular\OzFw.Modular.Testing\OzFw.Modular.Testing.csproj" />
     <ProjectReference Include="..\USBS.Modules.Stok\USBS.Modules.Stok.csproj" />
+    <!-- Testlerde gerçek (üretilmiş) Organizasyon modülü: Stok'taki ref(Organizasyon.Depo) doğrulaması -->
+    <ProjectReference Include="..\..\Organizasyon\USBS.Modules.Organizasyon\USBS.Modules.Organizasyon.csproj" />
   </ItemGroup>
 
   <ItemGroup>

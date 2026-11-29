@@ -7,8 +7,11 @@
 namespace USBS.Modules.Stok.Application
 {
     /// <summary>StokHareket okuma modeli.</summary>
-    public sealed record StokHareketDto(Guid Id, DateOnly Tarih, Guid StokKartiId, Guid DepoId, decimal Miktar, Guid? KaynakBelgeId, string? Aciklama);
+    public sealed record StokHareketDto(Guid Id, DateOnly Tarih, Guid StokKartiId, Guid DepoId, decimal Miktar, Guid? KaynakBelgeId, string? Aciklama, Guid? TersKaydiId);
 
     /// <summary>StokHareket ekleme isteği.</summary>
     public sealed record StokHareketKaydet(DateOnly Tarih, Guid StokKartiId, Guid DepoId, decimal Miktar, Guid? KaynakBelgeId, string? Aciklama);
+
+    /// <summary>StokBakiye (projeksiyon) okuma modeli.</summary>
+    public sealed record StokBakiyeDto(Guid Id, Guid StokKartiId, Guid DepoId, decimal Miktar);
 }

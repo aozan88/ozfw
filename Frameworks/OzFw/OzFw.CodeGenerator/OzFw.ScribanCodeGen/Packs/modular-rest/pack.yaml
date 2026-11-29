@@ -8,7 +8,7 @@ rules:
   crossModuleRefs: true
   plural: tr
   baseType: AuditableAggregateRoot
-  reservedFields: [Id, CreatedAt, CreatedBy, UpdatedAt, UpdatedBy, IsDeleted, DomainEvents, Satirlar, Duzenlenebilir]
+  reservedFields: [Id, CreatedAt, CreatedBy, UpdatedAt, UpdatedBy, IsDeleted, DomainEvents, Satirlar, Duzenlenebilir, Xmin]
 variables:
   backend: "Projects/backend/{{ m.NamespaceRoot }}"
   dir: "{{ v.backend }}/Modules/{{ m.Name }}"
@@ -36,6 +36,15 @@ outputs:
   - { template: permissions, path: "{{ v.contracts }}/{{ m.PermissionsClass }}.g.cs" }
   - { template: contracts, path: "{{ v.contracts }}/{{ m.Name }}Contracts.g.cs", when: "m.HasContracts" }
   - { template: architecture_tests, path: "{{ v.tests }}/{{ m.Name }}ArchitectureTests.g.cs" }
+  - { template: reference_validator, path: "{{ v.project }}/Infrastructure/{{ m.Name }}ReferenceValidator.g.cs" }
+  - { template: dependencies_props, path: "{{ v.project }}/Dependencies.g.props" }
+  - { template: queries_contract, path: "{{ v.contracts }}/{{ m.QueriesInterface }}.g.cs", when: "m.HasQueries" }
+  - { template: queries, path: "{{ v.project }}/Application/{{ m.QueriesClass }}.g.cs", when: "m.HasQueries" }
+  - { template: queries_stub, path: "{{ v.project }}/Application/{{ m.QueriesClass }}.cs", when: "m.HasQueries", scaffold: true }
+
+  # Her tüketilen olay (events.consumes)
+  - { scope: consumer, template: handler, path: "{{ v.project }}/Application/Handlers/{{ h.Handler }}.g.cs" }
+  - { scope: consumer, template: handler_stub, path: "{{ v.project }}/Application/Handlers/{{ h.Handler }}.cs", scaffold: true }
 
   # Projeler (bir kez)
   - { template: module_csproj, path: "{{ v.project }}/{{ v.ns }}.csproj", scaffold: true }

@@ -105,7 +105,9 @@ yazılır ve korunur. Testler, EF'in beklediği şemanın üretilen SQL ile kolo
 
 **Modüler modül (OzFw.Modular).** Aynı üretici `modular-rest` paketiyle, YAML modülden topolojiden bağımsız bir modül
 üretir: tanım (CRUD), belge (başlık + satır, durum makinesi, `onayla`/`iptal` gibi komutlar, outbox'a olay) ve defter
-(yalnızca ekleme) aggregate'leri; izinler, modüller arası referans doğrulaması, Contracts ve mimari test projesi.
+(yalnızca ekleme, ters kayıt, bakiye projeksiyonları) aggregate'leri; belge numara serisi, olay tüketicileri (inbox ile
+idempotent), Contracts sorguları, izinler, modüller arası referans doğrulaması, `dotnet ef` için design-time factory,
+Contracts ve mimari test projesi.
 
 ```bash
 dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --model samples/modular/stok.yaml
@@ -138,7 +140,7 @@ Projects/backend/USBS/          Örnek uygulama
     Ortak, Sistem                   Elle yazılmış örnekler
     Ornek                           Modelden üretilmiş örnek (classic-usbs)
   Modules/<Modül>/                Modüler modüller: <Kök>.Modules.<M> / .Contracts / .Tests
-    Stok                            samples/modular/stok.yaml modelinden üretilmiş örnek (modular-rest)
+    Organizasyon, Stok              samples/modular/*.yaml modellerinden üretilmiş örnekler (modular-rest)
   USBS.AppHost/                   Servisleri tek noktadan çalıştırma (yeniden tasarlanacak)
   USBS.Tests/                     Framework, kod üretici ve EF/DDL tutarlılık testleri
 docs/                           Kod üretici belgesi ve model şeması

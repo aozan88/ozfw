@@ -29,7 +29,70 @@ namespace OzFw.ScribanCodeGen.Model
         /// <summary>Modülün izinleri. Kod modül adı olmadan yazılır ("kart.okuma"); tam kod "stok.kart.okuma" olur.</summary>
         public List<PermissionModel>? Permissions { get; set; }
 
+        /// <summary>Tüketilen entegrasyon olayları (inbox ile idempotent işleyici iskeleti üretilir).</summary>
+        public List<ConsumeModel>? Consumes { get; set; }
+
+        /// <summary>Contracts'a çıkan salt okuma sorguları (diğer modüller bu arayüzü kullanır).</summary>
+        public List<QueryModel>? Queries { get; set; }
+
         public List<EntityModel> Entities { get; set; } = new();
+    }
+
+    public sealed class ConsumeModel
+    {
+        /// <summary>"MalzemeFisiOnaylandi" (bu modülün olayı) ya da "Irsaliye.IrsaliyeOnaylandi" (dependsOn'daki modülün).</summary>
+        public string Event { get; set; } = "";
+
+        /// <summary>İşleyici sınıf adı (PascalCase).</summary>
+        public string Handler { get; set; } = "";
+    }
+
+    public sealed class QueryModel
+    {
+        /// <summary>Sorgu adı (PascalCase), ör. "StokBakiyesi" → Task&lt;decimal&gt; StokBakiyesiAsync(...).</summary>
+        public string Name { get; set; } = "";
+
+        public List<QueryParameterModel> Parameters { get; set; } = new();
+
+        /// <summary>Dönüş tipi (string, decimal, bool, Guid ... ; '?' ile nullable).</summary>
+        public string Returns { get; set; } = "";
+    }
+
+    public sealed class QueryParameterModel
+    {
+        public string Name { get; set; } = "";
+        public string Type { get; set; } = "";
+    }
+
+    public sealed class NumberingModel
+    {
+        /// <summary>Seri öneki, ör. "MF" → MF2026000001.</summary>
+        public string Series { get; set; } = "";
+
+        /// <summary>Numara her yıl baştan başlar (varsayılan true). Yıl dateField'dan, yoksa kayıt anından alınır.</summary>
+        public bool? Yearly { get; set; }
+
+        /// <summary>Sıra hanesi (varsayılan 6).</summary>
+        public int? Digits { get; set; }
+
+        /// <summary>Yılı veren tarih alanı (DateOnly/DateTime).</summary>
+        public string? DateField { get; set; }
+    }
+
+    public sealed class ProjectionModel
+    {
+        /// <summary>Projeksiyon varlığı adı, ör. "StokBakiye".</summary>
+        public string Name { get; set; } = "";
+
+        public string? Table { get; set; }
+        public string? DbSetName { get; set; }
+        public string? Route { get; set; }
+
+        /// <summary>Gruplama alanları (defterin alanları).</summary>
+        public List<string> By { get; set; } = new();
+
+        /// <summary>Toplanan decimal alanlar (defterin alanları).</summary>
+        public List<string> Sum { get; set; } = new();
     }
 
     public sealed class PermissionModel
@@ -120,6 +183,12 @@ namespace OzFw.ScribanCodeGen.Model
         public List<CommandModel>? Commands { get; set; }
 
         public UiModel? Ui { get; set; }
+
+        /// <summary>Yalnızca belge: numara serisi. Başlığa "Numara" alanı eklenir, oluştururken atanır.</summary>
+        public NumberingModel? Numbering { get; set; }
+
+        /// <summary>Yalnızca defter: her eklemede güncellenen bakiye/özet tabloları.</summary>
+        public List<ProjectionModel>? Projections { get; set; }
 
         /// <summary>
         /// Entity'ye özgü alanlar. BaseEntity alanları (Id, OlusturanKisi, OlusturulmaTarihi, DegistirenKisi,

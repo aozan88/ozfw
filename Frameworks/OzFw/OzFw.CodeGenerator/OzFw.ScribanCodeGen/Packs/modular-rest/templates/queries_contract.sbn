@@ -1,0 +1,14 @@
+namespace {{ v.ns }}.Contracts
+{
+    /// <summary>
+    /// {{ m.DisplayNameSummary }} modülünün diğer modüllere açtığı salt okuma sorguları. Aynı süreçte DI'dan iç uygulama,
+    /// ayrı servis topolojisinde HTTP istemcisi gelir; çağıran kod değişmez.
+    /// </summary>
+    public partial interface {{ m.QueriesInterface }}
+    {
+{{~ for q in m.Queries ~}}
+        Task<{{ q.ReturnType }}> {{ q.Method }}({{ q.FullParamList }});
+
+{{~ end ~}}
+    }
+}

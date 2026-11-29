@@ -1,0 +1,16 @@
+using {{ v.ns }}.Contracts;
+using {{ v.ns }}.Infrastructure;
+
+namespace {{ v.ns }}.Application
+{
+    /// <summary>{{ m.QueriesInterface }} iç uygulaması. Gövdeler {{ m.QueriesClass }}.cs içinde yazılır.</summary>
+    internal sealed partial class {{ m.QueriesClass }}({{ m.DbContextClass }} db) : {{ m.QueriesInterface }}
+    {
+        private {{ m.DbContextClass }} Db { get; } = db;
+
+{{~ for q in m.Queries ~}}
+        public partial Task<{{ q.ReturnType }}> {{ q.Method }}({{ q.FullParamList }});
+
+{{~ end ~}}
+    }
+}

@@ -16,15 +16,32 @@ namespace {{ v.ns }}.Infrastructure
         public DbSet<{{ x.Name }}> {{ x.DbSetName }} => Set<{{ x.Name }}>();
 
 {{~ end ~}}
+{{~ for p in m.Projections ~}}
+        public DbSet<{{ p.Name }}> {{ p.DbSetName }} => Set<{{ p.Name }}>();
+
+{{~ end ~}}
         protected override void ConfigureModule(ModelBuilder modelBuilder)
         {
 {{~ for x in m.AllEntities ~}}
             modelBuilder.ApplyConfiguration(new {{ x.Name }}Configuration());
+{{~ end ~}}
+{{~ for p in m.Projections ~}}
+            modelBuilder.ApplyConfiguration(new {{ p.Name }}Configuration());
 {{~ end ~}}
             ConfigureModulePartial(modelBuilder);
         }
 
         /// <summary>Ek eşlemeler için ayrı bir partial dosyada uygulayın.</summary>
         partial void ConfigureModulePartial(ModelBuilder modelBuilder);
+    }
+
+    /// <summary>
+    /// <c>dotnet ef migrations add &lt;Ad&gt; --project &lt;bu proje&gt;</c> için: çalışma zamanıyla aynı konvansiyonlar.
+    /// Bağlantı dizesi OZFW_DESIGN_CONNECTION ortam değişkeninden (migration almak için veritabanı gerekmez).
+    /// </summary>
+    internal sealed class {{ m.DbContextClass }}DesignTimeFactory : Microsoft.EntityFrameworkCore.Design.IDesignTimeDbContextFactory<{{ m.DbContextClass }}>
+    {
+        public {{ m.DbContextClass }} CreateDbContext(string[] args) =>
+            new(PersistenceExtensions.DesignTimeOptions<{{ m.DbContextClass }}>({{ m.DbContextClass }}.SchemaName));
     }
 }

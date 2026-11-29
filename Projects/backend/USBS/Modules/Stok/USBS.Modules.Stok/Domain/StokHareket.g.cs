@@ -37,6 +37,16 @@ namespace USBS.Modules.Stok.Domain
 
         public string? Aciklama { get; private set; }
 
+        /// <summary>Bu kayıt bir ters kayıtsa, ters çevrilen kaydın kimliği.</summary>
+        public Guid? TersKaydiId { get; private set; }
+
+        /// <summary>Ters kayıt: decimal alanlar eksi işaretli, diğerleri aynı; kaynak kayıt değişmez.</summary>
+        public StokHareket TersKaydiOlustur()
+        {
+            var kaynak = this;
+            return new StokHareket(kaynak.Tarih, kaynak.StokKartiId, kaynak.DepoId, -kaynak.Miktar, kaynak.KaynakBelgeId, kaynak.Aciklama) { TersKaydiId = Id };
+        }
+
         private void Yaz(DateOnly tarih, Guid stokKartiId, Guid depoId, decimal miktar, Guid? kaynakBelgeId, string? aciklama)
         {
             Tarih = tarih;
@@ -45,6 +55,32 @@ namespace USBS.Modules.Stok.Domain
             Miktar = miktar;
             KaynakBelgeId = kaynakBelgeId;
             Aciklama = aciklama;
+        }
+    }
+
+    /// <summary>StokHareket projeksiyonu: StokKartiId + DepoId başına toplam. Her StokHareket eklemesinde aynı kayıt işleminde güncellenir.</summary>
+    internal sealed partial class StokBakiye : Entity
+    {
+        /// <summary>EF Core için.</summary>
+        private StokBakiye()
+        {
+        }
+
+        public StokBakiye(Guid stokKartiId, Guid depoId)
+        {
+            StokKartiId = stokKartiId;
+            DepoId = depoId;
+        }
+
+        public Guid StokKartiId { get; private set; }
+
+        public Guid DepoId { get; private set; }
+
+        public decimal Miktar { get; private set; }
+
+        public void Ekle(StokHareket kayit)
+        {
+            Miktar += kayit.Miktar;
         }
     }
 }

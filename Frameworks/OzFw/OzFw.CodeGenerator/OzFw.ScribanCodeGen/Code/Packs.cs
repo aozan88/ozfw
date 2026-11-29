@@ -121,8 +121,8 @@ namespace OzFw.ScribanCodeGen.Code
 
                 pack.Directory = dir;
                 var problems = pack.Outputs
-                    .Where(o => o.Scope is not ("module" or "entity") || string.IsNullOrWhiteSpace(o.Template) || string.IsNullOrWhiteSpace(o.Path))
-                    .Select(o => $"'{o.Template}': template/path zorunlu, scope module ya da entity olmalı.")
+                    .Where(o => o.Scope is not ("module" or "entity" or "consumer") || string.IsNullOrWhiteSpace(o.Template) || string.IsNullOrWhiteSpace(o.Path))
+                    .Select(o => $"'{o.Template}': template/path zorunlu, scope module, entity ya da consumer olmalı.")
                     .ToList();
                 if (problems.Count > 0)
                     throw new ModelReadException($"{file}: " + string.Join(" ", problems));

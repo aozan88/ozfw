@@ -21,6 +21,8 @@ namespace USBS.Modules.Stok.Infrastructure.Configurations
             builder.Property(x => x.Tarih).HasColumnName("tarih");
             builder.Property(x => x.DepoId).HasColumnName("depo_id");
             builder.Property(x => x.Aciklama).HasColumnName("aciklama").HasMaxLength(500);
+            builder.Property(x => x.Numara).HasColumnName("numara").HasMaxLength(40).IsRequired();
+            builder.HasIndex(x => x.Numara).IsUnique();
             builder.Property(x => x.Durum).HasConversion<string>().HasMaxLength(50).IsRequired();
             builder.HasMany(x => x.Satirlar).WithOne().HasForeignKey(x => x.MalzemeFisiId).OnDelete(DeleteBehavior.Cascade);
             builder.Navigation(x => x.Satirlar).UsePropertyAccessMode(PropertyAccessMode.Field);

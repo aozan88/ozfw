@@ -57,9 +57,16 @@ namespace OzFw.ScribanCodeGen.Model
             {
                 NormalizeEntity(entity, rules, errors);
                 NormalizeKind(entity, rules, permissions, errors);
+                NormalizeNumberingAndProjections(entity, rules, errors);
                 if (entity.Lines != null)
                     NormalizeEntity(entity.Lines, rules, errors, header: entity);
             }
+
+            var projections = model.Entities.SelectMany(e => e.Projections ?? new()).ToList();
+            foreach (var clash in projections.Where(p => entityNames.Contains(p.Name) || lineNames.Contains(p.Name)))
+                errors.Add($"Projeksiyon adı '{clash.Name}' bir entity adıyla çakışıyor.");
+            foreach (var group in projections.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+                errors.Add($"Projeksiyon birden fazla tanımlanmış: '{group.Key}'.");
 
             // Referanslar ve ilişkiler alanlar normalize edildikten sonra işlenir (FK alanı tipi kontrolü için)
             foreach (var entity in model.Entities.Concat(lineEntities))
@@ -69,14 +76,20 @@ namespace OzFw.ScribanCodeGen.Model
                 NormalizeUniqueAndUi(entity, errors);
             }
 
-            foreach (var group in model.Entities.Concat(lineEntities).GroupBy(e => e.Table, StringComparer.Ordinal).Where(g => g.Count() > 1))
-                errors.Add($"Aynı tablo adına sahip entity'ler: {string.Join(", ", group.Select(e => e.Name))} → '{group.Key}'.");
+            var tables = model.Entities.Concat(lineEntities).Select(e => (e.Name, e.Table))
+                .Concat(projections.Select(p => (p.Name, p.Table)));
+            foreach (var group in tables.GroupBy(t => t.Table, StringComparer.Ordinal).Where(g => g.Count() > 1))
+                errors.Add($"Aynı tablo adına sahip entity'ler: {string.Join(", ", group.Select(t => t.Name))} → '{group.Key}'.");
 
             var events = model.Entities.SelectMany(e => e.Commands ?? new()).Where(c => c.Raises != null).Select(c => c.Raises!).ToList();
             foreach (var group in events.GroupBy(e => e, StringComparer.Ordinal).Where(g => g.Count() > 1))
                 errors.Add($"Olay birden fazla komutta yayınlanıyor: '{group.Key}'. Her olay tek bir komuta ait olmalı.");
             foreach (var clash in events.Where(e => entityNames.Contains(e) || lineNames.Contains(e)))
                 errors.Add($"Olay adı '{clash}' bir entity adıyla çakışıyor.");
+
+            var typeNames = new HashSet<string>(entityNames.Concat(lineNames).Concat(projections.Select(p => p.Name)).Concat(events), StringComparer.Ordinal);
+            NormalizeConsumes(model, rules, events, typeNames, errors);
+            NormalizeQueries(model, errors);
 
             if (errors.Count > 0)
                 throw new ModelValidationException(errors);
@@ -270,6 +283,156 @@ namespace OzFw.ScribanCodeGen.Model
                 errors.Add($"{where}: komut birden fazla tanımlanmış '{group.Key}'.");
             foreach (var reserved in entity.Commands.Where(c => c.Name is "Olustur" or "Guncelle" or "Sil" or "Listele" or "Getir"))
                 errors.Add($"{where}: '{reserved.Name}' komut adı olarak kullanılamaz (CRUD uçlarıyla çakışır).");
+        }
+
+        private static readonly Regex SeriesRegex = new(@"^[\p{Lu}\p{Nd}_-]{1,20}$", RegexOptions.Compiled);
+
+        private static void NormalizeNumberingAndProjections(EntityModel entity, ModelRules rules, List<string> errors)
+        {
+            var where = $"'{entity.Name}'";
+            FieldModel? Field(string? name) =>
+                entity.Fields.FirstOrDefault(f => string.Equals(f.Name, name?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+            if (entity.Numbering is { } numbering)
+            {
+                if (entity.Kind != EntityKinds.Belge)
+                    errors.Add($"{where}: numbering yalnızca kind: belge için kullanılabilir.");
+                numbering.Series = numbering.Series?.Trim().ToUpperInvariant() ?? "";
+                if (!SeriesRegex.IsMatch(numbering.Series))
+                    errors.Add($"{where}: numara serisi geçersiz '{numbering.Series}' (büyük harf/rakam, en çok 20 karakter).");
+                numbering.Yearly ??= true;
+                numbering.Digits ??= 6;
+                if (numbering.Digits is < 1 or > 18)
+                    errors.Add($"{where}: numbering.digits 1-18 arasında olmalı.");
+                if (numbering.DateField != null)
+                {
+                    var date = Field(numbering.DateField);
+                    if (date == null || date.Type is not (TypeMap.DateOnly or TypeMap.DateTime) || date.Nullable)
+                        errors.Add($"{where}: numbering.dateField '{numbering.DateField}' zorunlu bir date/DateTime alanı olmalı.");
+                    numbering.DateField = date?.Name ?? numbering.DateField;
+                }
+                if (Field("Numara") != null)
+                    errors.Add($"{where}: numbering tanımlıyken 'Numara' alanı tanımlanamaz (otomatik eklenir).");
+            }
+
+            if (entity.Kind == EntityKinds.Defter && Field("TersKaydiId") != null)
+                errors.Add($"{where}: 'TersKaydiId' defterde ayrılmıştır (ters kayıt bağlantısı otomatik eklenir).");
+
+            if (entity.Projections == null)
+                return;
+            if (entity.Kind != EntityKinds.Defter)
+                errors.Add($"{where}: projections yalnızca kind: defter için kullanılabilir.");
+
+            foreach (var projection in entity.Projections)
+            {
+                projection.Name = Naming.ToPascal(projection.Name?.Trim() ?? "");
+                var pwhere = $"{where} projeksiyonu '{projection.Name}'";
+                if (!Naming.IsIdentifier(projection.Name))
+                    errors.Add($"{where}: projeksiyon adı geçersiz '{projection.Name}'.");
+                projection.Table = string.IsNullOrWhiteSpace(projection.Table) ? Naming.ToSnake(projection.Name) : projection.Table.Trim();
+                projection.DbSetName = string.IsNullOrWhiteSpace(projection.DbSetName) ? rules.Pluralize(projection.Name) : projection.DbSetName.Trim();
+                projection.Route = string.IsNullOrWhiteSpace(projection.Route) ? null : projection.Route.Trim().Trim('/');
+
+                if (projection.By.Count == 0)
+                    errors.Add($"{pwhere}: by boş olamaz.");
+                if (projection.Sum.Count == 0)
+                    errors.Add($"{pwhere}: sum boş olamaz.");
+
+                projection.By = projection.By.Select(b =>
+                {
+                    var f = Field(b);
+                    if (f == null)
+                        errors.Add($"{pwhere}: by alanı bulunamadı '{b}'.");
+                    return f?.Name ?? b;
+                }).ToList();
+                projection.Sum = projection.Sum.Select(s =>
+                {
+                    var f = Field(s);
+                    if (f == null || f.Type != TypeMap.Decimal)
+                        errors.Add($"{pwhere}: sum alanı '{s}' defterin decimal alanlarından biri olmalı.");
+                    return f?.Name ?? s;
+                }).ToList();
+                foreach (var both in projection.By.Intersect(projection.Sum))
+                    errors.Add($"{pwhere}: '{both}' hem by hem sum olamaz.");
+            }
+        }
+
+        private static void NormalizeConsumes(CodeGenModel model, ModelRules rules, List<string> events, HashSet<string> typeNames, List<string> errors)
+        {
+            if (model.Consumes == null)
+                return;
+
+            foreach (var consume in model.Consumes)
+            {
+                consume.Handler = Naming.ToPascal(consume.Handler?.Trim() ?? "");
+                var parts = (consume.Event ?? "").Split('.', StringSplitOptions.TrimEntries);
+                var where = $"Tüketilen olay '{consume.Event}'";
+                if (!Naming.IsIdentifier(consume.Handler))
+                    errors.Add($"{where}: handler adı geçersiz '{consume.Handler}'.");
+                else if (typeNames.Contains(consume.Handler))
+                    errors.Add($"{where}: handler adı '{consume.Handler}' başka bir tiple çakışıyor.");
+                if (parts.Length > 2 || parts.Any(p => !Naming.IsIdentifier(p)))
+                {
+                    errors.Add($"{where}: 'Olay' ya da 'Modul.Olay' olmalı.");
+                    continue;
+                }
+
+                if (parts.Length == 2 && !string.Equals(parts[0], model.Module, StringComparison.OrdinalIgnoreCase))
+                {
+                    consume.Event = $"{parts[0]}.{parts[1]}";
+                    if (!rules.CrossModuleRefs)
+                        errors.Add($"{where}: '{rules.PackName}' paketi modüller arası olay tüketimini desteklemiyor.");
+                    else if (model.DependsOn?.Contains(parts[0], StringComparer.OrdinalIgnoreCase) != true)
+                        errors.Add($"{where}: '{parts[0]}' dependsOn listesinde olmalı.");
+                    continue;
+                }
+
+                consume.Event = parts[^1];
+                if (!events.Contains(consume.Event))
+                    errors.Add($"{where}: bu modülde hiçbir komut bu olayı yayınlamıyor (raises).");
+            }
+
+            foreach (var group in model.Consumes.GroupBy(c => c.Handler, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+                errors.Add($"Handler birden fazla tanımlanmış: '{group.Key}' (her işleyici tek olay tüketir).");
+        }
+
+        private static void NormalizeQueries(CodeGenModel model, List<string> errors)
+        {
+            if (model.Queries == null)
+                return;
+
+            foreach (var query in model.Queries)
+            {
+                query.Name = Naming.ToPascal(query.Name?.Trim() ?? "");
+                var where = $"Sorgu '{query.Name}'";
+                if (!Naming.IsIdentifier(query.Name))
+                    errors.Add($"Sorgu adı geçersiz: '{query.Name}'.");
+                query.Returns = NormalizeClrType(query.Returns, $"{where} dönüş tipi", errors);
+                foreach (var parameter in query.Parameters)
+                {
+                    parameter.Name = Naming.ToPascal(parameter.Name?.Trim() ?? "");
+                    if (!Naming.IsIdentifier(parameter.Name))
+                        errors.Add($"{where}: parametre adı geçersiz '{parameter.Name}'.");
+                    parameter.Type = NormalizeClrType(parameter.Type, $"{where} '{parameter.Name}' parametresi", errors);
+                }
+                foreach (var group in query.Parameters.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+                    errors.Add($"{where}: parametre birden fazla '{group.Key}'.");
+            }
+
+            foreach (var group in model.Queries.GroupBy(q => q.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+                errors.Add($"Sorgu birden fazla tanımlanmış: '{group.Key}'.");
+        }
+
+        /// <summary>Sorgu tipleri: kanonik skaler tipler (enum/Geometry hariç), '?' ile nullable.</summary>
+        private static string NormalizeClrType(string? raw, string where, List<string> errors)
+        {
+            var parsed = TypeMap.Parse(raw);
+            if (parsed == null || TypeMap.IsEnum(parsed.Canonical) || parsed.Canonical == TypeMap.Geometry || parsed.Length != null || parsed.Precision != null)
+            {
+                errors.Add($"{where} geçersiz: '{raw}' (string, int, long, short, decimal, double, bool, Guid, DateTime, DateOnly, byte[]; '?' ile nullable).");
+                return raw ?? "";
+            }
+            return parsed.Canonical + (parsed.NullableSuffix ? "?" : "");
         }
 
         private static string? CheckPermission(string? code, string where, HashSet<string> permissions, List<string> errors)

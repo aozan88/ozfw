@@ -9,6 +9,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using OzFw.Modular;
 using OzFw.Modular.Modules;
+using OzFw.Modular.Persistence;
 using OzFw.Modular.Validation;
 using USBS.Modules.Stok.Contracts;
 using USBS.Modules.Stok.Domain;
@@ -23,12 +24,12 @@ namespace USBS.Modules.Stok.Application
     internal sealed partial class MalzemeFisiServisi(StokDbContext db, IValidator<MalzemeFisiKaydet> validator, ExternalReferences referanslar)
     {
         private static readonly Expression<Func<MalzemeFisi, MalzemeFisiDto>> Projeksiyon = x =>
-            new MalzemeFisiDto(x.Id, x.Tarih, x.DepoId, x.Aciklama, x.Durum, x.Satirlar.OrderBy(s => s.Sira).Select(s => new MalzemeFisiSatiriDto(s.Id, s.Sira, s.StokKartiId, s.Miktar, s.BirimId)).ToList());
+            new MalzemeFisiDto(x.Id, x.Tarih, x.DepoId, x.Aciklama, x.Numara, x.Durum, x.Satirlar.OrderBy(s => s.Sira).Select(s => new MalzemeFisiSatiriDto(s.Id, s.Sira, s.StokKartiId, s.Miktar, s.BirimId)).ToList());
 
         private static readonly Func<MalzemeFisi, MalzemeFisiDto> Donustur = Projeksiyon.Compile();
 
         private static readonly Expression<Func<MalzemeFisi, MalzemeFisiListeDto>> ListeProjeksiyonu = x =>
-            new MalzemeFisiListeDto(x.Id, x.Tarih, x.DepoId, x.Aciklama, x.Durum);
+            new MalzemeFisiListeDto(x.Id, x.Tarih, x.DepoId, x.Aciklama, x.Numara, x.Durum);
 
         public async Task<PagedResult<MalzemeFisiListeDto>> ListeleAsync(PageRequest istek, CancellationToken ct)
         {
@@ -51,7 +52,8 @@ namespace USBS.Modules.Stok.Application
             if (await DogrulaAsync(null, istek, ct) is { } hata)
                 return hata;
 
-            var kayit = new MalzemeFisi(istek.Tarih, istek.DepoId, istek.Aciklama, Satirlar(istek));
+            var numara = await db.NextNumberAsync("MF", istek.Tarih.Year, 6, ct);
+            var kayit = new MalzemeFisi(numara, istek.Tarih, istek.DepoId, istek.Aciklama, Satirlar(istek));
             db.MalzemeFisiler.Add(kayit);
             await db.SaveChangesAsync(ct);
             return Donustur(kayit);
@@ -154,6 +156,7 @@ namespace USBS.Modules.Stok.Application
             "tarih" => istek.Desc ? sorgu.OrderByDescending(x => x.Tarih).ThenBy(x => x.Id) : sorgu.OrderBy(x => x.Tarih).ThenBy(x => x.Id),
             "depoid" => istek.Desc ? sorgu.OrderByDescending(x => x.DepoId).ThenBy(x => x.Id) : sorgu.OrderBy(x => x.DepoId).ThenBy(x => x.Id),
             "aciklama" => istek.Desc ? sorgu.OrderByDescending(x => x.Aciklama).ThenBy(x => x.Id) : sorgu.OrderBy(x => x.Aciklama).ThenBy(x => x.Id),
+            "numara" => istek.Desc ? sorgu.OrderByDescending(x => x.Numara) : sorgu.OrderBy(x => x.Numara),
             _ => istek.Desc ? sorgu.OrderByDescending(x => x.Id) : sorgu.OrderBy(x => x.Id)
         };
     }

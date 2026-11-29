@@ -5,11 +5,11 @@ using {{ v.ns }}.Contracts;
 namespace {{ v.ns }}.Application
 {
     /// <summary>{{ e.Name }} okuma modeli.</summary>
-    public sealed record {{ e.Name }}Dto({{ e.DtoParams }}{{ if e.HasStates }}, {{ e.StateEnum }} Durum{{ end }}{{ if e.HasLines }}, IReadOnlyList<{{ e.Lines.Name }}Dto> Satirlar{{ end }});
+    public sealed record {{ e.Name }}Dto({{ e.FullDtoParams }}{{ if e.HasLines }}, IReadOnlyList<{{ e.Lines.Name }}Dto> Satirlar{{ end }});
 {{~ if e.HasLines ~}}
 
     /// <summary>{{ e.Name }} liste satırı (belge satırları olmadan).</summary>
-    public sealed record {{ e.Name }}ListeDto({{ e.DtoParams }}{{ if e.HasStates }}, {{ e.StateEnum }} Durum{{ end }});
+    public sealed record {{ e.Name }}ListeDto({{ e.FullDtoParams }});
 
     public sealed record {{ e.Lines.Name }}Dto(Guid Id, int Sira, {{ e.Lines.RequestParams }});
 
@@ -18,4 +18,9 @@ namespace {{ v.ns }}.Application
 
     /// <summary>{{ e.Name }} {{ if e.IsMutable }}oluşturma/güncelleme{{ else }}ekleme{{ end }} isteği.</summary>
     public sealed record {{ e.Name }}Kaydet({{ e.RequestParams }}{{ if e.HasLines }}, IReadOnlyList<{{ e.Lines.Name }}Kaydet> Satirlar{{ end }});
+{{~ for p in e.Projections ~}}
+
+    /// <summary>{{ p.Name }} (projeksiyon) okuma modeli.</summary>
+    public sealed record {{ p.Name }}Dto({{ p.DtoParams }});
+{{~ end ~}}
 }

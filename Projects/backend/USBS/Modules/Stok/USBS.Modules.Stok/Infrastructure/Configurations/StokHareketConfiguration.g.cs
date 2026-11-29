@@ -24,6 +24,7 @@ namespace USBS.Modules.Stok.Infrastructure.Configurations
             builder.Property(x => x.Miktar).HasColumnName("miktar").HasPrecision(18, 4);
             builder.Property(x => x.KaynakBelgeId).HasColumnName("kaynak_belge_id");
             builder.Property(x => x.Aciklama).HasColumnName("aciklama").HasMaxLength(200);
+            builder.HasIndex(x => x.TersKaydiId).IsUnique();
             builder.HasOne<StokKarti>().WithMany().HasForeignKey(x => x.StokKartiId).OnDelete(DeleteBehavior.Restrict);
 
             ConfigurePartial(builder);
@@ -31,5 +32,23 @@ namespace USBS.Modules.Stok.Infrastructure.Configurations
 
         /// <summary>Ek eşlemeler (index, xmin eşzamanlılık ...) için ayrı bir partial dosyada uygulayın.</summary>
         partial void ConfigurePartial(EntityTypeBuilder<StokHareket> builder);
+    }
+
+    internal sealed partial class StokBakiyeConfiguration : IEntityTypeConfiguration<StokBakiye>
+    {
+        public void Configure(EntityTypeBuilder<StokBakiye> builder)
+        {
+            builder.ToTable("stok_bakiye");
+            builder.HasKey(x => x.Id);
+            builder.HasIndex(x => new { x.StokKartiId, x.DepoId }).IsUnique();
+
+            builder.Property(x => x.StokKartiId).HasColumnName("stok_karti_id");
+            builder.Property(x => x.DepoId).HasColumnName("depo_id");
+            builder.Property(x => x.Miktar).HasColumnName("miktar").HasPrecision(18, 4);
+
+            ConfigurePartial(builder);
+        }
+
+        partial void ConfigurePartial(EntityTypeBuilder<StokBakiye> builder);
     }
 }

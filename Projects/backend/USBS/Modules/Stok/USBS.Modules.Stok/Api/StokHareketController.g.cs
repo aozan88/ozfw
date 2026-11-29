@@ -15,7 +15,7 @@ using USBS.Modules.Stok.Contracts;
 namespace USBS.Modules.Stok.Api
 {
     /// <summary>
-    /// api/stok/hareketler: GET (sayfalı liste), GET {id}, POST.
+    /// api/stok/hareketler: GET (sayfalı liste), GET {id}, POST, POST {id}/ters-kayit.
     /// Defter kaydı: güncelleme ve silme ucu yoktur.
     /// </summary>
     [Route("hareketler")]
@@ -35,5 +35,21 @@ namespace USBS.Modules.Stok.Api
         [HasPermission(StokPermissions.FisYazma)]
         public async Task<ActionResult<ApiResponse<StokHareketDto>>> Olustur(StokHareketKaydet istek, CancellationToken ct) =>
             FromResult(await servis.OlusturAsync(istek, ct), StatusCodes.Status201Created);
+
+        /// <summary>Ters kayıt (düzeltme): decimal alanlar eksi işaretli yeni kayıt.</summary>
+        [HttpPost("{id:guid}/ters-kayit")]
+        [HasPermission(StokPermissions.FisYazma)]
+        public async Task<ActionResult<ApiResponse<StokHareketDto>>> TersKayit(Guid id, CancellationToken ct) =>
+            FromResult(await servis.TersKayitAsync(id, ct), StatusCodes.Status201Created);
+    }
+
+    /// <summary>api/stok/stok-bakiyeler: StokBakiye projeksiyonu (salt okunur; stokKartiId, depoId ile süzülebilir).</summary>
+    [Route("stok-bakiyeler")]
+    internal sealed partial class StokBakiyeController(StokBakiyeServisi servis) : ApiControllerBase
+    {
+        [HttpGet]
+        [HasPermission(StokPermissions.FisOkuma)]
+        public async Task<ActionResult<ApiResponse<PagedResult<StokBakiyeDto>>>> Listele([FromQuery] PageRequest istek, [FromQuery] Guid? stokKartiId, [FromQuery] Guid? depoId, CancellationToken ct) =>
+            OkResponse(await servis.ListeleAsync(istek, stokKartiId, depoId, ct));
     }
 }

@@ -101,7 +101,28 @@ public static class PersistenceExtensions
         return services;
     }
 
-    /// <summary><paramref name="explicitName"/> → <c>ConnectionStrings:&lt;modül&gt;</c> → <c>ConnectionStrings:Default</c>.</summary>
+    /// <summary>
+    /// <c>dotnet ef migrations add</c> için DbContext seçenekleri (modülün IDesignTimeDbContextFactory'si kullanır):
+    /// çalışma zamanıyla aynı konvansiyonlar (Npgsql, snake_case, modül şemasında migration tablosu). Bağlantı dizesi
+    /// <c>OZFW_DESIGN_CONNECTION</c> ortam değişkeninden; migration almak için veritabanına bağlanmak gerekmez.
+    /// </summary>
+    public static DbContextOptions<TContext> DesignTimeOptions<TContext>(string schema, string? connectionString = null)
+        where TContext : ModuleDbContext
+    {
+        var settings = new ModuleDbContextOptions();
+        var builder = new DbContextOptionsBuilder<TContext>()
+            .UseNpgsql(
+                connectionString ?? Environment.GetEnvironmentVariable("OZFW_DESIGN_CONNECTION") ?? "Host=localhost;Database=ozfw_design",
+                npgsql => npgsql.MigrationsHistoryTable(settings.MigrationsHistoryTable, schema));
+        if (settings.UseSnakeCaseNaming)
+        {
+            builder.UseSnakeCaseNamingConvention();
+        }
+
+        return builder.Options;
+    }
+
+    /// <summary><paramref name="explicitName"/> →<c>ConnectionStrings:&lt;modül&gt;</c> → <c>ConnectionStrings:Default</c>.</summary>
     public static string ResolveConnectionString(IConfiguration configuration, string moduleName, string? explicitName = null)
     {
         if (explicitName is not null)

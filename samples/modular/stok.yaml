@@ -14,6 +14,17 @@ permissions:
   - fis.yazma: Malzeme fişi düzenle
   - fis.onay: Malzeme fişi onayla / iptal et
 
+# Fiş onayı/iptali stok hareketlerini olayla yazar (outbox → inbox ile idempotent işleyici). Gövdeler elle yazılır:
+# USBS.Modules.Stok/Application/Handlers/*.cs
+events:
+  consumes:
+    - MalzemeFisiOnaylandi: { handler: FisOnayHareketleri }
+    - MalzemeFisiIptalEdildi: { handler: FisIptalHareketleri }
+
+# Diğer modüllerin kullanabileceği sorgular (IStokSorgulari, Contracts'ta). Gövde: Application/StokSorgulari.cs
+queries:
+  - "stokBakiyesi(stokKartiId: Guid, depoId: Guid) -> decimal"
+
 aggregates:
   - name: Birim
     description: Ölçü birimi (ADET, KG, M...)
@@ -42,6 +53,7 @@ aggregates:
     route: malzeme-fisleri
     description: Depo içi malzeme hareket belgesi
     permissions: { read: fis.okuma, write: fis.yazma }
+    numbering: { series: MF, dateField: tarih }      # MF2026000001 (yıllık, 6 hane)
     fields:
       tarih: date!
       depoId: ref(Organizasyon.Depo)!
@@ -78,3 +90,5 @@ aggregates:
       miktar: decimal(18,4)!
       kaynakBelgeId: Guid
       aciklama: string(200)
+    projections:
+      - StokBakiye: { by: [stokKartiId, depoId], sum: [miktar] }

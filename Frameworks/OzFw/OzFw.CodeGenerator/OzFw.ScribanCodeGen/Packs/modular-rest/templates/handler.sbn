@@ -1,0 +1,31 @@
+using OzFw.Modular;
+using OzFw.Modular.Outbox;
+using {{ h.EventNamespace }};
+using {{ v.ns }}.Infrastructure;
+
+namespace {{ v.ns }}.Application.Handlers
+{
+    /// <summary>
+    /// {{ h.Event }} tüketicisi. Olay en az bir kez gelir; inbox aynı olayın bu işleyicide ikinci kez işlenmesini engeller.
+    /// İş {{ h.Handler }}.cs içindeki IsleAsync'te yazılır; değişiklikler ve inbox kaydı tek SaveChanges ile yazılır.
+    /// </summary>
+    internal sealed partial class {{ h.Handler }}({{ m.DbContextClass }} db, IServiceProvider services) : IIntegrationEventHandler<{{ h.Event }}>
+    {
+        private {{ m.DbContextClass }} Db { get; } = db;
+
+        /// <summary>Olay işleyicisinin scope'u (aynı DbContext); ek servisler buradan alınır.</summary>
+        private IServiceProvider Services { get; } = services;
+
+        public async Task HandleAsync({{ h.Event }} olay, CancellationToken cancellationToken)
+        {
+            if (!await Db.TryBeginInboxAsync(olay, nameof({{ h.Handler }}), cancellationToken))
+                return;
+
+            await IsleAsync(olay, cancellationToken);
+            await Db.SaveChangesAsync(cancellationToken);
+        }
+
+        /// <summary>Olayın işlenmesi (kaydetmeden; SaveChanges'i HandleAsync çağırır). Hata fırlatılırsa olay yeniden denenir.</summary>
+        private partial Task IsleAsync({{ h.Event }} olay, CancellationToken ct);
+    }
+}

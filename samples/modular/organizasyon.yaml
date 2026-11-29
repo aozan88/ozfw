@@ -1,0 +1,22 @@
+# Örnek modül modeli (modular-rest): Stok'un bağımlı olduğu modül. Stok'taki ref(Organizasyon.Depo) alanları bu modülün
+# üretilmiş OrganizasyonReferenceValidator'ı ile doğrulanır (aynı süreçte; ayrı serviste Contracts istemcisiyle).
+#   dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --model samples/modular/organizasyon.yaml
+module: Organizasyon
+displayName: Organizasyon
+namespace: USBS
+pack: modular-rest
+
+permissions:
+  - okuma: Organizasyon tanımlarını görüntüle
+  - yazma: Organizasyon tanımlarını düzenle
+
+aggregates:
+  - name: Depo
+    description: Depo / ambar
+    permissions: { read: okuma, write: yazma }
+    fields:
+      kod: string(20)!
+      ad: string(100)!
+      aktif: bool!
+    unique: [kod]
+    ui: { display: ad, list: [kod, ad, aktif] }

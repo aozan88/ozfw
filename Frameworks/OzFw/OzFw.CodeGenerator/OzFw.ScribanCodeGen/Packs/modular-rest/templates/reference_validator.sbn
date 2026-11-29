@@ -1,0 +1,23 @@
+using Microsoft.EntityFrameworkCore;
+using OzFw.Modular.Modules;
+
+namespace {{ v.ns }}.Infrastructure
+{
+    /// <summary>
+    /// Diğer modüllerin bu modüle verdiği referansları doğrular (ref({{ m.Name }}.&lt;Varlık&gt;)). Aynı süreçte çalışırken
+    /// kullanılır; ayrı servis topolojisinde yerini Contracts HTTP istemcisi alır.
+    /// </summary>
+    internal sealed class {{ m.Name }}ReferenceValidator({{ m.DbContextClass }} db) : IExternalReferenceValidator
+    {
+        public bool CanValidate(string module, string entity) =>
+            module == "{{ m.Name }}" && entity is {{ for x in m.Entities }}"{{ x.Name }}"{{ if !for.last }} or {{ end }}{{ end }};
+
+        public Task<bool> ExistsAsync(string module, string entity, Guid id, CancellationToken cancellationToken) => entity switch
+        {
+{{~ for x in m.Entities ~}}
+            "{{ x.Name }}" => db.{{ x.DbSetName }}.AnyAsync(x => x.Id == id, cancellationToken),
+{{~ end ~}}
+            _ => Task.FromResult(false)
+        };
+    }
+}

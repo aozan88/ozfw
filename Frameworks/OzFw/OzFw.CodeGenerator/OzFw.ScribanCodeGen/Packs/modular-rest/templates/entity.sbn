@@ -33,14 +33,22 @@ namespace {{ v.ns }}.Domain
         {
         }
 
-        public {{ e.Name }}({{ e.ParamList }}{{ if e.HasLines }}, IEnumerable<{{ e.Lines.Name }}Girdisi> satirlar{{ end }})
+        public {{ e.Name }}({{ if e.HasNumbering }}string numara, {{ end }}{{ e.ParamList }}{{ if e.HasLines }}, IEnumerable<{{ e.Lines.Name }}Girdisi> satirlar{{ end }})
         {
+{{~ if e.HasNumbering ~}}
+            Numara = numara;
+{{~ end ~}}
             Yaz({{ e.ArgList }});
 {{~ if e.HasLines ~}}
             SatirlariYaz(satirlar);
 {{~ end ~}}
         }
 
+{{~ if e.HasNumbering ~}}
+        /// <summary>Belge numarası ({{ e.NumberingSeries }} serisi); oluştururken atanır, değişmez.</summary>
+        public string Numara { get; private set; } = string.Empty;
+
+{{~ end ~}}
 {{~ for f in e.Fields ~}}
 {{~ if f.Description ~}}
         /// <summary>{{ f.Description }}</summary>
@@ -61,6 +69,18 @@ namespace {{ v.ns }}.Domain
 {{~ end ~}}
 {{~ if e.IsSoftDeletable ~}}
         public bool IsDeleted { get; private set; }
+
+{{~ end ~}}
+{{~ if e.IsDefter ~}}
+        /// <summary>Bu kayıt bir ters kayıtsa, ters çevrilen kaydın kimliği.</summary>
+        public Guid? TersKaydiId { get; private set; }
+
+        /// <summary>Ters kayıt: decimal alanlar eksi işaretli, diğerleri aynı; kaynak kayıt değişmez.</summary>
+        public {{ e.Name }} TersKaydiOlustur()
+        {
+            var kaynak = this;
+            return new {{ e.Name }}({{ e.ReversalArgs }}) { TersKaydiId = Id };
+        }
 
 {{~ end ~}}
 {{~ if e.IsTanim ~}}
@@ -174,6 +194,39 @@ namespace {{ v.ns }}.Domain
         public {{ f.EntityType }} {{ f.Name }} { get; private set; }{{ f.Initializer }}
 
 {{~ end ~}}
+    }
+{{~ end ~}}
+{{~ for p in e.Projections ~}}
+
+    /// <summary>{{ e.Name }} projeksiyonu: {{ for f in p.By }}{{ f.Name }}{{ if !for.last }} + {{ end }}{{ end }} başına toplam. Her {{ e.Name }} eklemesinde aynı kayıt işleminde güncellenir.</summary>
+    internal sealed partial class {{ p.Name }} : Entity
+    {
+        /// <summary>EF Core için.</summary>
+        private {{ p.Name }}()
+        {
+        }
+
+        public {{ p.Name }}({{ p.ByParams }})
+        {
+{{~ for f in p.By ~}}
+            {{ f.Name }} = {{ f.ParamName }};
+{{~ end ~}}
+        }
+
+{{~ for f in p.By ~}}
+        public {{ f.EntityType }} {{ f.Name }} { get; private set; }
+
+{{~ end ~}}
+{{~ for f in p.Sum ~}}
+        public decimal {{ f.Name }} { get; private set; }
+
+{{~ end ~}}
+        public void Ekle({{ e.Name }} kayit)
+        {
+{{~ for f in p.Sum ~}}
+            {{ f.Name }} += kayit.{{ f.Name }}{{ if f.Nullable }} ?? 0{{ end }};
+{{~ end ~}}
+        }
     }
 {{~ end ~}}
 }
