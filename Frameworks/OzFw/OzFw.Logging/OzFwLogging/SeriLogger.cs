@@ -5,7 +5,10 @@ using Serilog;
 using Serilog.Configuration;
 using Serilog.Core;
 using Serilog.Events;
-using Serilog.Sinks.Elasticsearch;
+using Elastic.Ingest.Elasticsearch;
+using Elastic.Ingest.Elasticsearch.DataStreams;
+using Elastic.Serilog.Sinks;
+using Elastic.Transport;
 
 namespace Common.Logging
 {
@@ -40,14 +43,22 @@ namespace Common.Logging
                // ElasticConfiguration:Uri tanımlı değilse (ELK kullanılmıyorsa) Elasticsearch sink'i eklenmez
                if (Uri.TryCreate(elasticUri, UriKind.Absolute, out var elasticNodeUri))
                {
+                   // Elastic.Serilog.Sinks (bakımı bırakılan Serilog.Sinks.Elasticsearch'in yerine) data stream'e yazar:
+                   // logs-<ElasticConfiguration:Dataset>-<ElasticConfiguration:Namespace>, varsayılan logs-cyslogs-default.
+                   // Eski "cyslogs" index'ine bakan Kibana görünümleri bu data stream'e yönlendirilmelidir.
+                   var dataset = context.Configuration.GetValue<string>("ElasticConfiguration:Dataset") ?? "cyslogs";
+                   var ns = context.Configuration.GetValue<string>("ElasticConfiguration:Namespace") ?? "default";
                    configuration.WriteTo.Elasticsearch(
-                        new ElasticsearchSinkOptions(elasticNodeUri)
+                        new[] { elasticNodeUri },
+                        options =>
                         {
-                            IndexFormat = "cyslogs", // + context.HostingEnvironment.ApplicationName?.ToLower().Replace(".", "-") + "-" + context.HostingEnvironment.EnvironmentName?.ToLower().Replace(".", "-") + "-" + DateTime.UtcNow.Date.ToString("dd-MM-yyyy"),
-                            AutoRegisterTemplate = true,
-                            NumberOfShards = 2,
-                            NumberOfReplicas = 1,
-                            ModifyConnectionSettings = conn => conn.BasicAuthentication(username, password),
+                            options.DataStream = new DataStreamName("logs", dataset, ns);
+                            options.BootstrapMethod = BootstrapMethod.Failure;
+                        },
+                        transport =>
+                        {
+                            if (!string.IsNullOrEmpty(username))
+                                transport.Authentication(new BasicAuthentication(username, password ?? string.Empty));
                         });
                }
                else

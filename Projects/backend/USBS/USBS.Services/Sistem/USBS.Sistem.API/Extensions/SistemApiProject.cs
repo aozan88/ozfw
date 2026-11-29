@@ -22,19 +22,7 @@ namespace Sistem.API
                 options.Cookie.HttpOnly = true;
                 options.Cookie.IsEssential = true;
             });
-            builder.Services.AddEndpointsApiExplorer();
-            // Register Swagger only for Ortak.API
-            builder.Services.AddSwaggerGen(options =>
-            {
-                options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
-                {
-                    Title = "Sistem API",
-                    Version = "v1",
-                    Description = "API for Sistem data and configurations"
-                });
-            });
-
-            builder.Services.AddOpenApi();
+            builder.Services.AddOzFwOpenApi("Sistem API", "API for Sistem data and configurations");
             builder.Services.AddOzFwControllers();
             builder.Services.AddHttpContextAccessor();
 
@@ -59,13 +47,7 @@ namespace Sistem.API
 
             if (app.Environment.IsDevelopment())
             {
-                app.MapOpenApi();
-                app.UseSwagger();
-                app.UseSwaggerUI(c =>
-                {
-                    c.SwaggerEndpoint("/swagger/v1/swagger.json", "Sistem API v1");
-                    c.RoutePrefix = "swagger";
-                });
+                app.MapOzFwApiReference();
             }
 
             app.UseHttpsRedirection();
