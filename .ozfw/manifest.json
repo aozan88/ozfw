@@ -12,7 +12,7 @@
       "Projects/backend/USBS/Hosts/USBS.Hosts.OrganizasyonApi/Modules.g.props": "29a02f398db983b3f67fd983284d42910d73b932d1f1eee3449011ba96718933",
       "Projects/backend/USBS/Hosts/USBS.Hosts.StokApi/Modules.g.cs": "8ed75533e3dd346e64e3a74726223383d3270a5d4ce5c6f3cb9d3edc33aaa46a",
       "Projects/backend/USBS/Hosts/USBS.Hosts.StokApi/Modules.g.props": "c1ba52ab856e8535a9e50762dc34682831f7c2221c1602920298fb6334dd95e2",
-      "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon.Client/OrganizasyonClient.g.cs": "58decd5d7d06d6d66c6ce0c92488993d2976814b6b108ec9aea88ff903af2116"
+      "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon.Client/OrganizasyonClient.g.cs": "d6f80082ee59d9e88dd451716339b438a5d0c2c4947726cc2cf94dc6444a90e4"
     },
     "USBS.Organizasyon": {
       "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon.Contracts/OrganizasyonPermissions.g.cs": "980567e05790ad6dc793f2c3a1b5c23e1fe19c86ee4ceb0b720f4c6bad6f4549",

@@ -105,7 +105,8 @@ hosts:
 In the second topology, `Stok` validates `ref(Organizasyon.Depo)` through a generated HTTP client instead of an
 in-process validator, events published from the outbox travel over RabbitMQ (publisher confirms, per-service queue,
 retry and dead-letter queue), and the frontend talks to the YARP gateway on a single address. The user's token is
-forwarded between services; background work uses a short-lived service token.
+forwarded between services; background work uses a short-lived service token. Service-to-service calls retry
+transient failures with backoff, have per-attempt and total timeouts and a circuit breaker, all configurable.
 
 ---
 
@@ -163,10 +164,10 @@ docs/                      Getting started, generator reference, design notes
 
 ## Status and scope
 
-Version 1.0.0. The modular core, the generator and both topologies are covered by tests (unit, architecture,
+Version 1.0.1. The modular core, the generator and both topologies are covered by tests (unit, architecture,
 generator snapshot, EF and SQL consistency, PostgreSQL and RabbitMQ integration) and were run end to end. Known gaps:
-no retry or circuit-breaker policies on the generated HTTP clients yet, Kafka transport and Kubernetes output are not
-implemented, and some classic components (Kafka, Redis, notification, file management) are skeletons. Model keywords and
+Kafka transport and Kubernetes output are not implemented, and some classic components (Kafka, Redis, notification,
+file management) are skeletons. Model keywords and
 generated identifiers are Turkish, because the original project was Turkish.
 
 ## Acknowledgements

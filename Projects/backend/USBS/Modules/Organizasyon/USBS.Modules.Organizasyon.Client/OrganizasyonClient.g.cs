@@ -11,7 +11,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OzFw.Modular.Modules;
-using OzFw.Modular.Security;
+using OzFw.Modular.Http;
 using OzFw.Modular.Web;
 
 namespace USBS.Modules.Organizasyon.Client
@@ -39,15 +39,12 @@ namespace USBS.Modules.Organizasyon.Client
 
         /// <summary>
         /// Organizasyon modülünün Contracts istemcisini kaydeder. Adres <c>Servisler:Organizasyon</c> ayarından okunur (gateway
-        /// değil, doğrudan servis). Kullanıcının token'ı aktarılır; kullanıcı yoksa servis token'ı kullanılır.
+        /// değil, doğrudan servis). Kullanıcının token'ı aktarılır; kullanıcı yoksa servis token'ı kullanılır. Geçici
+        /// hatalarda yeniden deneme, zaman aşımı ve devre kesici: <c>Servisler:Dayaniklilik</c> (bkz. AddOzFwServiceClient).
         /// </summary>
         public static IServiceCollection AddOrganizasyonClient(this IServiceCollection services, IConfiguration configuration)
         {
-            var adres = configuration["Servisler:Organizasyon"]
-                ?? throw new InvalidOperationException("Servisler:Organizasyon ayarı yok: Organizasyon modülünün çalıştığı host'un adresini yazın.");
-            services.AddHttpContextAccessor();
-            services.AddTransient<ServiceAuthenticationHandler>();
-            services.AddHttpClient<OrganizasyonReferansIstemcisi>(h => h.BaseAddress = new Uri(adres)).AddHttpMessageHandler<ServiceAuthenticationHandler>();
+            services.AddOzFwServiceClient<OrganizasyonReferansIstemcisi>(configuration, "Organizasyon");
             services.AddTransient<IExternalReferenceValidator>(sp => sp.GetRequiredService<OrganizasyonReferansIstemcisi>());
             return services;
         }

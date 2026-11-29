@@ -522,6 +522,19 @@ hosts:
 | Gateway | `Hosts/<Kök>.Gateway/` | YARP; `gateway.g.json` (her üretimde): `/api/<modül>/**` ve `/openapi/<modül>.json` → modülün host'u, `/api/auth`, `/api/dev` → ilk host. Ön yüz tek adrese gider: `OZFW_API=http://localhost:5000` |
 | Dağıtım | `deploy/docker-compose.yml`, `deploy/Dockerfile` | Host'lar + gateway + PostgreSQL + RabbitMQ; servis adresleri ve küme hedefleri ortam değişkenleriyle |
 
+**İstemci dayanıklılığı (1.0.1):** üretilen istemciler `AddOzFwServiceClient` ile kaydedilir (adres, kimlik aktarımı ve
+dayanıklılık tek yerde). Varsayılan, `Microsoft.Extensions.Http.Resilience`'ın standart hattıdır: geçici hatalarda
+(5xx, 408, 429, bağlantı hatası, zaman aşımı) üstel bekleme ve titreşimle 3 yeniden deneme, deneme başına 10 sn, toplam
+30 sn, hata oranı yükselince devre kesici. Yalnızca güvenli yöntemler (GET, HEAD ...) yeniden denenir. Ayarlar
+`Servisler:Dayaniklilik` bölümünden ezilir:
+
+```json
+"Servisler": {
+  "Organizasyon": "http://localhost:5001/",
+  "Dayaniklilik": { "Retry": { "MaxRetryAttempts": 5 }, "TotalRequestTimeout": { "Timeout": "00:01:00" } }
+}
+```
+
 **Olay taşıma (`OzFw.Modular.RabbitMq`):** outbox dağıtıcısı olayı `ozfw.olaylar` topic exchange'ine yayımlar
 (yönlendirme anahtarı olay tipinin tam adı, kalıcı mesaj, yayıncı onayı); her host `ozfw.<servis>` kuyruğuna yalnızca
 işleyicisi olduğu olay tiplerini bağlar. İşleyici hata verirse mesaj bir kez yeniden denenir, sonra
@@ -542,5 +555,5 @@ docker compose -f Projects/backend/USBS/deploy/docker-compose.yml up --build
 Manifest anahtarı topoloji dosyası başınadır (`#hosts`, `#hosts:mikroservis`): monolit ve mikroservis topolojileri aynı
 repoda yan yana üretilebilir.
 
-Şimdilik üretilmeyenler: istemcilerde yeniden deneme / devre kesici politikası, Kafka taşıması, host başına ayrı
+Şimdilik üretilmeyenler: Kafka taşıması, host başına ayrı
 veritabanı (compose'ta host'lar tek veritabanını ayrı şemalarla paylaşır), `ozfw up`.

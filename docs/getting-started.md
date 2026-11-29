@@ -178,7 +178,8 @@ hosts:
 `ozfw gen` now also produces:
 
 - a Contracts HTTP client for each module that is called from another host (reference validation and queries over
-  HTTP, user token forwarded, service token for background work),
+  HTTP, user token forwarded, service token for background work; retries, timeouts and a circuit breaker, tunable under
+  `Servisler:Dayaniklilik`),
 - RabbitMQ wiring in each host (outbox publishing with confirms, a per-service queue, one retry, a dead-letter queue),
 - a YARP gateway at `:5000` that routes `/api/<module>/**` to the right host,
 - `deploy/docker-compose.yml` with the services, the gateway, PostgreSQL and RabbitMQ.

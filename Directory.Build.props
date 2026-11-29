@@ -10,7 +10,7 @@
   <!-- NuGet olarak yayınlanan OzFW paketlerinin (OzFw.Modular.*, OzFw.Tool) ortak sürümü ve meta verisi.
        Üretici bu sürümü (ozfw sürüm bilgisi) ve 'ozfw init'in Directory.Packages.props'unda kullanır. -->
   <PropertyGroup>
-    <OzFwVersion>1.0.0</OzFwVersion>
+    <OzFwVersion>1.0.1</OzFwVersion>
     <Authors>aozan88</Authors>
     <Company>OzFW</Company>
     <Copyright>Copyright (c) 2025-2026 aozan88 and OzFW contributors</Copyright>

@@ -157,7 +157,7 @@ public class TopologyTests
         Assert.Contains("internal sealed class OrganizasyonReferansIstemcisi(HttpClient http) : IExternalReferenceValidator", istemci);
         Assert.Contains("module == \"Organizasyon\" && entity is \"Depo\";", istemci);
         Assert.Contains("$\"api/organizasyon/_servis/referans/{Uri.EscapeDataString(entity)}/{id}\"", istemci);
-        Assert.Contains(".AddHttpMessageHandler<ServiceAuthenticationHandler>()", istemci);
+        Assert.Contains("services.AddOzFwServiceClient<OrganizasyonReferansIstemcisi>(configuration, \"Organizasyon\");", istemci);
 
         var rotalar = Dosya("Hosts/USBS.Gateway/gateway.g.json");
         Assert.Contains("\"stok\": { \"ClusterId\": \"stok-api\", \"Match\": { \"Path\": \"/api/stok/{**yol}\" } }", rotalar);

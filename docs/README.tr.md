@@ -373,8 +373,8 @@ işlemleri soft-delete'tir (`durum = -1`) ve silinmiş kayıtlar sorgulara gelme
 
 ## Yol haritası
 
-- **Dağıtım:** docker-compose üretiliyor (1.0.0); Kubernetes çıktısı, host başına ayrı veritabanı, HTTP istemcilerinde
-  yeniden deneme / devre kesici politikaları, Kafka taşıması.
+- **Dağıtım:** docker-compose üretiliyor (1.0.0), servis istemcilerinde yeniden deneme / zaman aşımı / devre kesici var
+  (1.0.1); Kubernetes çıktısı, host başına ayrı veritabanı, Kafka taşıması.
 - Olay altyapısı ve loglama için tek bir `Provider` ayarıyla seçim; consumer/worker örnekleri.
 - Gizli bilgilerin (bağlantı dizeleri) user-secrets / ortam değişkenlerine taşınması.
 - Kod üretici: Geometry alanlar, ters navigation'lar, benzersizlik index'leri, draw.io girdisi.
