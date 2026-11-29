@@ -2,8 +2,8 @@
 {
     public class SistemTanimTipi : BaseEntity
     {
-        public string TanimTipiAdi { get; set; }
-        public string Aciklama{ get; set; }
+        public string TanimTipiAdi { get; set; } = null!;
+        public string Aciklama{ get; set; } = null!;
 
         public virtual List<SistemTanim> SistemTanims { get; set; } = new List<SistemTanim>();
     }

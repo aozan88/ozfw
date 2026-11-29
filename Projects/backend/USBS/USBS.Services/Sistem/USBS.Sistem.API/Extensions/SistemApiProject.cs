@@ -35,7 +35,7 @@ namespace Sistem.API
             builder.Services.AddDatabaseDefaults(builder.Configuration);
 
             // Retrieve connection string and register Infrastructure services
-            var defaultConnectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+            var defaultConnectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? string.Empty;
             builder.Services.AddInfrastructureServices<SistemDbContext>(defaultConnectionString);
         }
 

@@ -40,6 +40,10 @@ public class QueryableExtensionsTests
         public string KategoriAdi { get; set; } = "";
     }
 
+    /// <summary>Test verisi üzerinde ApplyQuery (testin iptal belirteciyle).</summary>
+    private static Task<BaseResponseDto<Urun>> Sorgula(BaseRequestDto<Urun> request) =>
+        Data().ApplyQuery(request, TestContext.Current.CancellationToken);
+
     private static IQueryable<Urun> Data() => new List<Urun>
     {
         new() { Ad = "Elma", Fiyat = 10, Stok = 5, Tarih = new DateTime(2026, 1, 1), Kategori = new() { Ad = "Meyve" }, Kalemler = { new() { Kod = "A1" } } },
@@ -56,7 +60,7 @@ public class QueryableExtensionsTests
     [Fact]
     public async Task Filtresiz_istek_sayfalar_ve_sayilari_doner()
     {
-        var result = await Data().ApplyQuery(new BaseRequestDto<Urun> { Page = 2, Size = 3 });
+        var result = await Sorgula(new BaseRequestDto<Urun> { Page = 2, Size = 3 });
 
         Assert.True(result.IsSuccess);
         Assert.Equal(4, result.TotalTableCount);
@@ -68,7 +72,7 @@ public class QueryableExtensionsTests
     [Fact]
     public async Task Size_eksi_bir_tum_kayitlari_doner()
     {
-        var result = await Data().ApplyQuery(new BaseRequestDto<Urun> { Size = -1 });
+        var result = await Sorgula(new BaseRequestDto<Urun> { Size = -1 });
         Assert.Equal(4, result.ObjectValue!.Count());
     }
 
@@ -81,7 +85,7 @@ public class QueryableExtensionsTests
     [InlineData("lte", "20", 2)]
     public async Task Sayisal_operatorler(string op, string raw, int expected)
     {
-        var result = await Data().ApplyQuery(new BaseRequestDto<Urun> { Size = -1, Filter = Leaf("Fiyat", op, Json(raw)) });
+        var result = await Sorgula(new BaseRequestDto<Urun> { Size = -1, Filter = Leaf("Fiyat", op, Json(raw)) });
         Assert.Equal(expected, result.TotalRecordCount);
     }
 
@@ -95,7 +99,7 @@ public class QueryableExtensionsTests
         System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
         try
         {
-            var result = await Data().ApplyQuery(new BaseRequestDto<Urun> { Size = -1, Filter = Leaf("ad", "contains", Json("\"İNC\"")) });
+            var result = await Sorgula(new BaseRequestDto<Urun> { Size = -1, Filter = Leaf("ad", "contains", Json("\"İNC\"")) });
             Assert.Equal("İncir", Assert.Single(result.ObjectValue!).Ad);
         }
         finally
@@ -118,30 +122,30 @@ public class QueryableExtensionsTests
             }
         };
 
-        var result = await Data().ApplyQuery(new BaseRequestDto<Urun> { Size = -1, Filter = filter });
+        var result = await Sorgula(new BaseRequestDto<Urun> { Size = -1, Filter = filter });
         Assert.Equal(new[] { "Elma", "İncir" }, result.ObjectValue!.Select(u => u.Ad).OrderBy(a => a));
     }
 
     [Fact]
     public async Task In_between_ve_null_operatorleri()
     {
-        var inResult = await Data().ApplyQuery(new BaseRequestDto<Urun> { Size = -1, Filter = Leaf("Ad", "in", Json("[\"elma\",\"ARMUT\"]")) });
+        var inResult = await Sorgula(new BaseRequestDto<Urun> { Size = -1, Filter = Leaf("Ad", "in", Json("[\"elma\",\"ARMUT\"]")) });
         Assert.Equal(2, inResult.TotalRecordCount);
 
-        var between = await Data().ApplyQuery(new BaseRequestDto<Urun> { Size = -1, Filter = Leaf("Tarih", "between", Json("[\"2026-01-15\",\"2026-03-15\"]")) });
+        var between = await Sorgula(new BaseRequestDto<Urun> { Size = -1, Filter = Leaf("Tarih", "between", Json("[\"2026-01-15\",\"2026-03-15\"]")) });
         Assert.Equal(2, between.TotalRecordCount);
 
-        var isNull = await Data().ApplyQuery(new BaseRequestDto<Urun> { Size = -1, Filter = Leaf("Stok", "isnull", null) });
+        var isNull = await Sorgula(new BaseRequestDto<Urun> { Size = -1, Filter = Leaf("Stok", "isnull", null) });
         Assert.Equal("Armut", Assert.Single(isNull.ObjectValue!).Ad);
     }
 
     [Fact]
     public async Task Koleksiyon_ve_ic_ice_navigation_yolu()
     {
-        var any = await Data().ApplyQuery(new BaseRequestDto<Urun> { Size = -1, Filter = Leaf("Kalemler.Kod", "eq", "b2") });
+        var any = await Sorgula(new BaseRequestDto<Urun> { Size = -1, Filter = Leaf("Kalemler.Kod", "eq", "b2") });
         Assert.Equal("Ispanak", Assert.Single(any.ObjectValue!).Ad);
 
-        var nested = await Data().ApplyQuery(new BaseRequestDto<Urun> { Size = -1, Filter = Leaf("Kategori.Ad", "eq", "sebze") });
+        var nested = await Sorgula(new BaseRequestDto<Urun> { Size = -1, Filter = Leaf("Kategori.Ad", "eq", "sebze") });
         Assert.Single(nested.ObjectValue!);
     }
 
@@ -155,14 +159,14 @@ public class QueryableExtensionsTests
             Sort = new[] { new Sort { Field = "urunAdi", Dir = SortType.DESC } }
         };
 
-        var result = await Data().ApplyQuery(request);
+        var result = await Data().ApplyQuery(request, TestContext.Current.CancellationToken);
         Assert.Equal(new[] { "İncir", "Elma", "Armut" }, result.ObjectValue!.Select(u => u.Ad));
     }
 
     [Fact]
     public async Task Coklu_siralama()
     {
-        var result = await Data().ApplyQuery(new BaseRequestDto<Urun>
+        var result = await Sorgula(new BaseRequestDto<Urun>
         {
             Size = -1,
             Sort = new[] { new Sort { Field = "Kategori.Ad" }, new Sort { Field = "Fiyat", Dir = SortType.DESC } }
@@ -174,20 +178,20 @@ public class QueryableExtensionsTests
     public async Task Bilinmeyen_alan_ve_operator_anlasilir_hata_verir()
     {
         var field = await Assert.ThrowsAsync<QueryFieldException>(() =>
-            Data().ApplyQuery(new BaseRequestDto<Urun> { Filter = Leaf("Yok", "eq", 1) }));
+            Sorgula(new BaseRequestDto<Urun> { Filter = Leaf("Yok", "eq", 1) }));
         Assert.Contains("Yok", field.Message);
 
         await Assert.ThrowsAsync<QueryFieldException>(() =>
-            Data().ApplyQuery(new BaseRequestDto<Urun> { Filter = Leaf("Fiyat", "benzer", 1) }));
+            Sorgula(new BaseRequestDto<Urun> { Filter = Leaf("Fiyat", "benzer", 1) }));
     }
 
     [Fact]
     public async Task Operator_olmadan_alan_verilirse_hata_ve_bos_dugum_yok_sayilir()
     {
         await Assert.ThrowsAsync<QueryFieldException>(() =>
-            Data().ApplyQuery(new BaseRequestDto<Urun> { Filter = new SearchFilter { Field = "Ad" } }));
+            Sorgula(new BaseRequestDto<Urun> { Filter = new SearchFilter { Field = "Ad" } }));
 
-        var empty = await Data().ApplyQuery(new BaseRequestDto<Urun> { Size = -1, Filter = new SearchFilter { Logic = "and", Filters = new() } });
+        var empty = await Sorgula(new BaseRequestDto<Urun> { Size = -1, Filter = new SearchFilter { Logic = "and", Filters = new() } });
         Assert.Equal(4, empty.TotalRecordCount);
     }
 }
@@ -245,7 +249,7 @@ public class BaseRequestDtoValidationTests
     public async Task GetById_validasyonu()
     {
         var validator = new BaseGetByIdDtoValidation();
-        var result = await validator.ValidateAsync(new BaseGetByIdDto(), o => o.IncludeRuleSets(BaseGetByIdDtoValidation.Common, BaseGetByIdDtoValidation.GetById));
+        var result = await validator.ValidateAsync(new BaseGetByIdDto(), o => o.IncludeRuleSets(BaseGetByIdDtoValidation.Common, BaseGetByIdDtoValidation.GetById), TestContext.Current.CancellationToken);
         Assert.Equal(new[] { "ClientId", "Payload" }, result.Errors.Select(e => e.PropertyName).OrderBy(p => p));
     }
 }

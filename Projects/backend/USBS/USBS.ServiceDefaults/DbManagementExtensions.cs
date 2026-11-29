@@ -8,7 +8,7 @@ namespace USBS.ServiceDefaults
     {
         public static IServiceCollection AddDatabaseDefaults(this IServiceCollection services, IConfiguration configuration)
         {
-            var defaultConnectionString = configuration.GetConnectionString("DefaultConnection");
+            var defaultConnectionString = configuration.GetConnectionString("DefaultConnection") ?? string.Empty;
 
             // Register the configuration service
             services.AddTransient<IDefaultDbContextConfiguration>(provider =>

@@ -12,8 +12,8 @@ namespace OzFwKafka
         public string DefaultTopicPrefix { get; set; } = "ozfw-";
         public int MaxRetryAttempts { get; set; } = 5;
         public bool EnableSsl { get; set; } = false;
-        public string SaslUsername { get; set; }
-        public string SaslPassword { get; set; }
+        public string SaslUsername { get; set; } = null!;
+        public string SaslPassword { get; set; } = null!;
         public string SaslMechanism { get; set; } = "PLAIN";
         public string SecurityProtocol { get; set; } = "SASL_SSL";
     }

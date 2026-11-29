@@ -13,7 +13,7 @@ namespace OzFwELK
             _config = config ?? throw new ArgumentNullException(nameof(config));
         }
 
-        public void Log(LogLevel level, string message, Exception exception = null, params object[] args)
+        public void Log(LogLevel level, string message, Exception? exception = null, params object[] args)
         {
             if (level < _config.MinimumLogLevel) return;
 
@@ -35,13 +35,13 @@ namespace OzFwELK
         public void LogInformation(string message, params object[] args) =>
             Log(LogLevel.Information, message, null, args);
 
-        public void LogWarning(string message, Exception exception = null, params object[] args) =>
+        public void LogWarning(string message, Exception? exception = null, params object[] args) =>
             Log(LogLevel.Warning, message, exception, args);
 
-        public void LogError(string message, Exception exception = null, params object[] args) =>
+        public void LogError(string message, Exception? exception = null, params object[] args) =>
             Log(LogLevel.Error, message, exception, args);
 
-        public void LogCritical(string message, Exception exception = null, params object[] args) =>
+        public void LogCritical(string message, Exception? exception = null, params object[] args) =>
             Log(LogLevel.Critical, message, exception, args);
 
         public IDisposable BeginScope(string messageFormat, params object[] args)
