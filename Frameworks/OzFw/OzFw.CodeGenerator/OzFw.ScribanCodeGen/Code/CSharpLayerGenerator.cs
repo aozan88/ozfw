@@ -47,9 +47,12 @@ namespace OzFw.ScribanCodeGen.Code
 
             foreach (var output in pack.Outputs)
             {
-                var targets = output.Scope == "entity"
-                    ? m.Entities.Where(e => output.Kinds == null || output.Kinds.Contains(e.Kind)).ToList()
-                    : new List<EntityView?> { null }!;
+                List<object?> targets = output.Scope switch
+                {
+                    "entity" => m.Entities.Where(e => output.Kinds == null || output.Kinds.Contains(e.Kind)).Cast<object?>().ToList(),
+                    "consumer" => m.Consumers.Cast<object?>().ToList(),
+                    _ => [null]
+                };
 
                 foreach (var e in targets)
                 {
@@ -95,7 +98,7 @@ namespace OzFw.ScribanCodeGen.Code
                     _variables[name] = Inline(expression, null).Trim();
             }
 
-            public string Render(string name, EntityView? entity)
+            public string Render(string name, object? entity)
             {
                 if (!_cache.TryGetValue(name, out var template))
                 {
@@ -109,9 +112,9 @@ namespace OzFw.ScribanCodeGen.Code
                 return NormalizeWhitespace(template.Render(Context(entity)));
             }
 
-            public string Inline(string text, EntityView? entity) => Parse(text, "pack.yaml").Render(Context(entity));
+            public string Inline(string text, object? entity) => Parse(text, "pack.yaml").Render(Context(entity));
 
-            public bool Condition(string expression, EntityView? entity) =>
+            public bool Condition(string expression, object? entity) =>
                 Parse($"{{{{ if {expression} }}}}1{{{{ end }}}}", "pack.yaml when").Render(Context(entity)) == "1";
 
             private static Template Parse(string text, string source)
@@ -122,10 +125,10 @@ namespace OzFw.ScribanCodeGen.Code
                 return template;
             }
 
-            private TemplateContext Context(EntityView? entity)
+            private TemplateContext Context(object? entity)
             {
                 var globals = new ScriptObject();
-                globals.Import(new { m = _module, e = entity }, renamer: member => member.Name);
+                globals.Import(new { m = _module, e = entity as EntityView, h = entity as ConsumerView }, renamer: member => member.Name);
                 globals["v"] = _variables;
                 globals.Import("relroot", new Func<string, string>(RelativeRoot));
                 var context = new TemplateContext { MemberRenamer = member => member.Name, StrictVariables = true };

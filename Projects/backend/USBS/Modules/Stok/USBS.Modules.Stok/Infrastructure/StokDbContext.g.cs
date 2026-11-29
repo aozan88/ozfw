@@ -28,6 +28,8 @@ namespace USBS.Modules.Stok.Infrastructure
 
         public DbSet<StokKarti> StokKartiler => Set<StokKarti>();
 
+        public DbSet<StokBakiye> StokBakiyeler => Set<StokBakiye>();
+
         protected override void ConfigureModule(ModelBuilder modelBuilder)
         {
             modelBuilder.ApplyConfiguration(new BirimConfiguration());
@@ -35,10 +37,21 @@ namespace USBS.Modules.Stok.Infrastructure
             modelBuilder.ApplyConfiguration(new MalzemeFisiSatiriConfiguration());
             modelBuilder.ApplyConfiguration(new StokHareketConfiguration());
             modelBuilder.ApplyConfiguration(new StokKartiConfiguration());
+            modelBuilder.ApplyConfiguration(new StokBakiyeConfiguration());
             ConfigureModulePartial(modelBuilder);
         }
 
         /// <summary>Ek eşlemeler için ayrı bir partial dosyada uygulayın.</summary>
         partial void ConfigureModulePartial(ModelBuilder modelBuilder);
+    }
+
+    /// <summary>
+    /// <c>dotnet ef migrations add &lt;Ad&gt; --project &lt;bu proje&gt;</c> için: çalışma zamanıyla aynı konvansiyonlar.
+    /// Bağlantı dizesi OZFW_DESIGN_CONNECTION ortam değişkeninden (migration almak için veritabanı gerekmez).
+    /// </summary>
+    internal sealed class StokDbContextDesignTimeFactory : Microsoft.EntityFrameworkCore.Design.IDesignTimeDbContextFactory<StokDbContext>
+    {
+        public StokDbContext CreateDbContext(string[] args) =>
+            new(PersistenceExtensions.DesignTimeOptions<StokDbContext>(StokDbContext.SchemaName));
     }
 }

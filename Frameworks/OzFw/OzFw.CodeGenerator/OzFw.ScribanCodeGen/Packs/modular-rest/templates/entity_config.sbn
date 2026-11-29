@@ -15,8 +15,15 @@ namespace {{ v.ns }}.Infrastructure.Configurations
 {{~ for f in e.Fields ~}}
             builder.Property(x => x.{{ f.Name }}).HasColumnName("{{ f.Column }}"){{ if f.MaxLength }}.HasMaxLength({{ f.MaxLength }}){{ end }}{{ if f.Precision }}.HasPrecision({{ f.Precision }}, {{ f.Scale }}){{ end }}{{ if f.IsString && !f.Nullable }}.IsRequired(){{ end }};
 {{~ end ~}}
+{{~ if e.HasNumbering ~}}
+            builder.Property(x => x.Numara).HasColumnName("numara").HasMaxLength(40).IsRequired();
+            builder.HasIndex(x => x.Numara).IsUnique();
+{{~ end ~}}
 {{~ if e.HasStates ~}}
             builder.Property(x => x.Durum).HasConversion<string>().HasMaxLength(50).IsRequired();
+{{~ end ~}}
+{{~ if e.IsDefter ~}}
+            builder.HasIndex(x => x.TersKaydiId).IsUnique();
 {{~ end ~}}
 {{~ for u in e.Uniques ~}}
             builder.HasIndex({{ u.IndexExpression }}).IsUnique(){{ if e.IsSoftDeletable }}.HasFilter("is_deleted = false"){{ end }};
@@ -60,6 +67,29 @@ namespace {{ v.ns }}.Infrastructure.Configurations
         }
 
         partial void ConfigurePartial(EntityTypeBuilder<{{ l.Name }}> builder);
+    }
+{{~ end ~}}
+{{~ for p in e.Projections ~}}
+
+    internal sealed partial class {{ p.Name }}Configuration : IEntityTypeConfiguration<{{ p.Name }}>
+    {
+        public void Configure(EntityTypeBuilder<{{ p.Name }}> builder)
+        {
+            builder.ToTable("{{ p.Table }}");
+            builder.HasKey(x => x.Id);
+            builder.HasIndex({{ p.IndexExpression }}).IsUnique();
+
+{{~ for f in p.By ~}}
+            builder.Property(x => x.{{ f.Name }}).HasColumnName("{{ f.Column }}"){{ if f.MaxLength }}.HasMaxLength({{ f.MaxLength }}){{ end }}{{ if f.IsString && !f.Nullable }}.IsRequired(){{ end }};
+{{~ end ~}}
+{{~ for f in p.Sum ~}}
+            builder.Property(x => x.{{ f.Name }}).HasColumnName("{{ f.Column }}"){{ if f.Precision }}.HasPrecision({{ f.Precision }}, {{ f.Scale }}){{ end }};
+{{~ end ~}}
+
+            ConfigurePartial(builder);
+        }
+
+        partial void ConfigurePartial(EntityTypeBuilder<{{ p.Name }}> builder);
     }
 {{~ end ~}}
 }

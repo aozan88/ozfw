@@ -2,10 +2,16 @@ using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OzFw.Modular.Modules;
+{{~ if m.HasConsumers ~}}
+using OzFw.Modular.Outbox;
+{{~ end ~}}
 using OzFw.Modular.Persistence;
 using {{ v.ns }}.Application;
 using {{ v.ns }}.Contracts;
 using {{ v.ns }}.Infrastructure;
+{{~ if m.HasConsumers ~}}
+using {{ v.ns }}.Application.Handlers;
+{{~ end ~}}
 
 namespace {{ v.ns }}
 {
@@ -31,8 +37,18 @@ namespace {{ v.ns }}
             services.AddValidatorsFromAssemblyContaining<{{ m.ModuleClass }}>(includeInternalTypes: true);
             services.AddOzFwExternalReferences();
             services.AddPermissionDefinitions({{ m.PermissionsClass }}.All);
+            services.AddScoped<IExternalReferenceValidator, {{ m.Name }}ReferenceValidator>();
 {{~ for x in m.Entities ~}}
             services.AddScoped<{{ x.Name }}Servisi>();
+{{~ end ~}}
+{{~ for p in m.Projections ~}}
+            services.AddScoped<{{ p.Name }}Servisi>();
+{{~ end ~}}
+{{~ if m.HasQueries ~}}
+            services.AddScoped<{{ m.QueriesInterface }}, {{ m.QueriesClass }}>();
+{{~ end ~}}
+{{~ for h in m.Consumers ~}}
+            services.AddIntegrationEventHandler<{{ if !h.IsLocal }}{{ h.EventNamespace }}.{{ end }}{{ h.Event }}, {{ h.Handler }}>();
 {{~ end ~}}
 
             RegisterModule(services, configuration);

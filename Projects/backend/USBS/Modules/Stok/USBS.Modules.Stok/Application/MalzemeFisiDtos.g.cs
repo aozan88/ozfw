@@ -9,10 +9,10 @@ using USBS.Modules.Stok.Contracts;
 namespace USBS.Modules.Stok.Application
 {
     /// <summary>MalzemeFisi okuma modeli.</summary>
-    public sealed record MalzemeFisiDto(Guid Id, DateOnly Tarih, Guid DepoId, string? Aciklama, MalzemeFisiDurumu Durum, IReadOnlyList<MalzemeFisiSatiriDto> Satirlar);
+    public sealed record MalzemeFisiDto(Guid Id, DateOnly Tarih, Guid DepoId, string? Aciklama, string Numara, MalzemeFisiDurumu Durum, IReadOnlyList<MalzemeFisiSatiriDto> Satirlar);
 
     /// <summary>MalzemeFisi liste satırı (belge satırları olmadan).</summary>
-    public sealed record MalzemeFisiListeDto(Guid Id, DateOnly Tarih, Guid DepoId, string? Aciklama, MalzemeFisiDurumu Durum);
+    public sealed record MalzemeFisiListeDto(Guid Id, DateOnly Tarih, Guid DepoId, string? Aciklama, string Numara, MalzemeFisiDurumu Durum);
 
     public sealed record MalzemeFisiSatiriDto(Guid Id, int Sira, Guid StokKartiId, decimal Miktar, Guid BirimId);
 

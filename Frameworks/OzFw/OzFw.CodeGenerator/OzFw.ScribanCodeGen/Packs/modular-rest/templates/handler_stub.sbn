@@ -1,0 +1,18 @@
+using {{ h.EventNamespace }};
+
+namespace {{ v.ns }}.Application.Handlers
+{
+    /// <summary>
+    /// {{ h.Event }} işleme kuralı. Bu dosya bir kez oluşturulur, sonra sizindir; üretici dokunmaz.
+    /// Servisler <c>Services.GetRequiredService&lt;...&gt;()</c> ile alınır (aynı scope, aynı DbContext); kaydetmeyin,
+    /// SaveChanges'i üretilmiş HandleAsync çağırır.
+    /// </summary>
+    internal sealed partial class {{ h.Handler }}
+    {
+        private partial Task IsleAsync({{ h.Event }} olay, CancellationToken ct)
+        {
+            // TODO: {{ h.Event }} için iş kuralı
+            return Task.CompletedTask;
+        }
+    }
+}

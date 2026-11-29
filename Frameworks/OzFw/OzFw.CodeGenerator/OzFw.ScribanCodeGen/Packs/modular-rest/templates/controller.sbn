@@ -9,7 +9,7 @@ using {{ v.ns }}.Contracts;
 namespace {{ v.ns }}.Api
 {
     /// <summary>
-    /// {{ m.RoutePrefix }}/{{ e.Route }}: GET (sayfalı liste), GET {id}, POST{{ if e.IsMutable }}, PUT {id}, DELETE {id}{{ end }}{{ for c in e.Commands }}, POST {id}/{{ c.Route }}{{ end }}.
+    /// {{ m.RoutePrefix }}/{{ e.Route }}: GET (sayfalı liste), GET {id}, POST{{ if e.IsMutable }}, PUT {id}, DELETE {id}{{ end }}{{ for c in e.Commands }}, POST {id}/{{ c.Route }}{{ end }}{{ if e.IsDefter }}, POST {id}/ters-kayit{{ end }}.
 {{~ if e.IsDefter ~}}
     /// Defter kaydı: güncelleme ve silme ucu yoktur.
 {{~ end ~}}
@@ -62,5 +62,29 @@ namespace {{ v.ns }}.Api
         public async Task<ActionResult<ApiResponse<{{ e.Name }}Dto>>> {{ c.Name }}(Guid id, CancellationToken ct) =>
             FromResult(await servis.{{ c.Name }}Async(id, ct));
 {{~ end ~}}
+{{~ if e.IsDefter ~}}
+
+        /// <summary>Ters kayıt (düzeltme): decimal alanlar eksi işaretli yeni kayıt.</summary>
+        [HttpPost("{id:guid}/ters-kayit")]
+{{~ if e.WritePermission ~}}
+        [HasPermission({{ m.PermissionsClass }}.{{ e.WritePermission }})]
+{{~ end ~}}
+        public async Task<ActionResult<ApiResponse<{{ e.Name }}Dto>>> TersKayit(Guid id, CancellationToken ct) =>
+            FromResult(await servis.TersKayitAsync(id, ct), StatusCodes.Status201Created);
+{{~ end ~}}
     }
+{{~ for p in e.Projections ~}}
+
+    /// <summary>{{ m.RoutePrefix }}/{{ p.Route }}: {{ p.Name }} projeksiyonu (salt okunur; {{ for f in p.By }}{{ f.ParamName }}{{ if !for.last }}, {{ end }}{{ end }} ile süzülebilir).</summary>
+    [Route("{{ p.Route }}")]
+    internal sealed partial class {{ p.Name }}Controller({{ p.Name }}Servisi servis) : ApiControllerBase
+    {
+        [HttpGet]
+{{~ if e.ReadPermission ~}}
+        [HasPermission({{ m.PermissionsClass }}.{{ e.ReadPermission }})]
+{{~ end ~}}
+        public async Task<ActionResult<ApiResponse<PagedResult<{{ p.Name }}Dto>>>> Listele([FromQuery] PageRequest istek, {{ p.FromQueryParams }}, CancellationToken ct) =>
+            OkResponse(await servis.ListeleAsync(istek, {{ p.FilterArgs }}, ct));
+    }
+{{~ end ~}}
 }

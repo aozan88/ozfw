@@ -23,11 +23,15 @@ namespace USBS.Modules.Stok.Domain
         {
         }
 
-        public MalzemeFisi(DateOnly tarih, Guid depoId, string? aciklama, IEnumerable<MalzemeFisiSatiriGirdisi> satirlar)
+        public MalzemeFisi(string numara, DateOnly tarih, Guid depoId, string? aciklama, IEnumerable<MalzemeFisiSatiriGirdisi> satirlar)
         {
+            Numara = numara;
             Yaz(tarih, depoId, aciklama);
             SatirlariYaz(satirlar);
         }
+
+        /// <summary>Belge numarası (MF serisi); oluştururken atanır, değişmez.</summary>
+        public string Numara { get; private set; } = string.Empty;
 
         public DateOnly Tarih { get; private set; }
 

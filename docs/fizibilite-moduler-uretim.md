@@ -363,6 +363,18 @@ birimidir. **Aşama 2'nin kalanı (2b):** numara serisi, defter projeksiyonları
 iskeleti, Contracts `queries`, `xmin` eşzamanlılık, migration alma (design-time factory), `ApplyQuery` filtre ucu, tam
 konvansiyon profili (`timestamptz`, denetim kolonu adları).
 
+**Aşama 2b uygulandı (`feature/generator-v2b`, 29 Kasım 2026):** belge `numbering` (OzFw.Modular'da `number_series` +
+`NextNumberAsync`, sayaç belgeyle aynı transaction'da), defter ters kaydı (`POST {id}/ters-kayit`, `TersKaydiId`) ve
+`projections` (her eklemede aynı iş biriminde güncellenen özet tablo + salt okunur uç), `events.consumes` (inbox ile
+idempotent işleyici; gövde elle, değişiklikler inbox kaydıyla tek `SaveChanges`), Contracts `queries` (`I<M>Sorgulari`),
+modül başına üretilen `ReferenceValidator` (modüller arası `ref` artık gerçekten doğrulanıyor), `Dependencies.g.props`
+(dependsOn → Contracts referansı), design-time factory (`dotnet ef migrations add`), PostgreSQL'de tüm satırlarda `xmin`
+iyimser kilit. İkinci örnek modül `samples/modular/organizasyon.yaml`; Stok testleri gerçek Organizasyon modülüyle çalışıyor
+(fiş onayı → outbox → işleyici → hareket + bakiye; iptal → ters kayıt; aynı olay iki kez işlenmiyor). modular-rest'in
+konvansiyonları justERP'yle aynı (`timestamptz`, `created_at`, `is_deleted`); classic-usbs için profil eklenmedi.
+**Ertelenenler:** `ApplyQuery` filtre ucu (Aşama 4'te liste ekranlarıyla birlikte), istemciden gelen sürümle iyimser kilit,
+numara serisinde şube kapsamı, classic-usbs konvansiyon profili. Sıradaki: Aşama 3 (`--from-db`) ya da Aşama 4 (frontend pack).
+
 Toplam ~13-19 hafta. **Asgari değerli dilim** (aşama 0-2 + 6, frontend'siz, monolit-only): ~7-10 hafta; justERP'de
 kalan tanım tablolarını ve belge iskeletlerini üretmeye yeter.
 

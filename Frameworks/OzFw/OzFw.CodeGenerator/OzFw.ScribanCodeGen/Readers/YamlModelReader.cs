@@ -48,7 +48,8 @@ namespace OzFw.ScribanCodeGen.Readers
                 throw new ModelReadException("YAML boş.");
 
             var root = Map(stream.Documents[0].RootNode, "kök");
-            Allow(root, "kök", "module", "schema", "dbSchema", "namespace", "namespaceRoot", "pack", "displayName", "dependsOn", "permissions", "aggregates", "entities");
+            Allow(root, "kök", "module", "schema", "dbSchema", "namespace", "namespaceRoot", "pack", "displayName", "dependsOn", "permissions",
+                "events", "queries", "aggregates", "entities");
 
             var model = new CodeGenModel
             {
@@ -58,8 +59,17 @@ namespace OzFw.ScribanCodeGen.Readers
                 Pack = Text(root, "pack"),
                 DisplayName = Text(root, "displayName"),
                 DependsOn = Get(root, "dependsOn") is { } deps ? List(deps) : null,
-                Permissions = Get(root, "permissions") is { } perms ? Permissions(perms) : null
+                Permissions = Get(root, "permissions") is { } perms ? Permissions(perms) : null,
+                Queries = Get(root, "queries") is { } queries ? Seq(queries, "queries").Select(Query).ToList() : null
             };
+
+            if (Get(root, "events") is { } events)
+            {
+                var e = Map(events, "events");
+                Allow(e, "events", "consumes");
+                if (Get(e, "consumes") is { } consumes)
+                    model.Consumes = Seq(consumes, "events.consumes").Select(Consume).ToList();
+            }
 
             var aggregates = Get(root, "aggregates") ?? Get(root, "entities");
             if (aggregates != null)
@@ -77,7 +87,8 @@ namespace OzFw.ScribanCodeGen.Readers
             if (isLine)
                 Allow(map, where, "name", "table", "dbSet", "description", "fields", "unique");
             else
-                Allow(map, where, "name", "kind", "table", "dbSet", "route", "description", "permissions", "fields", "unique", "ui", "lines", "states", "commands");
+                Allow(map, where, "name", "kind", "table", "dbSet", "route", "description", "permissions", "fields", "unique", "ui", "lines", "states", "commands",
+                    "numbering", "projections");
 
             var entity = new EntityModel
             {
@@ -121,6 +132,22 @@ namespace OzFw.ScribanCodeGen.Readers
 
             if (Get(map, "commands") is { } commands)
                 entity.Commands = Seq(commands, $"{where} commands").Select(c => Command(c, where)).ToList();
+
+            if (Get(map, "numbering") is { } numbering)
+            {
+                var n = Map(numbering, $"{where} numbering");
+                Allow(n, $"{where} numbering", "series", "yearly", "digits", "dateField");
+                entity.Numbering = new NumberingModel
+                {
+                    Series = Text(n, "series") ?? throw At(n, $"{where} numbering: 'series' zorunlu."),
+                    Yearly = Get(n, "yearly") == null ? null : Bool(n, "yearly"),
+                    Digits = Int(n, "digits"),
+                    DateField = Text(n, "dateField") is { } df ? Naming.ToPascal(df) : null
+                };
+            }
+
+            if (Get(map, "projections") is { } projections)
+                entity.Projections = Seq(projections, $"{where} projections").Select(p => Projection(p, where)).ToList();
 
             entity.Unique = entity.Unique?.Select(u => string.Join("+", u.Split('+').Select(p => Naming.ToPascal(p.Trim())))).ToList();
             return entity;
@@ -205,6 +232,93 @@ namespace OzFw.ScribanCodeGen.Readers
                 Raises = Text(body, "raises"),
                 Description = Text(body, "description")
             };
+        }
+
+        /// <summary>"- StokBakiye: { by: [...], sum: [...] }" ya da "- { name: StokBakiye, by: [...], sum: [...] }"</summary>
+        private static ProjectionModel Projection(YamlNode node, string where)
+        {
+            var (name, body) = NamedItem(node, $"{where} projeksiyon");
+            var pwhere = $"{where} projeksiyonu '{name}'";
+            Allow(body, pwhere, "name", "by", "sum", "table", "dbSet", "route");
+            return new ProjectionModel
+            {
+                Name = name,
+                By = Get(body, "by") is { } by ? List(by).Select(Naming.ToPascal).ToList() : new(),
+                Sum = Get(body, "sum") is { } sum ? List(sum).Select(Naming.ToPascal).ToList() : new(),
+                Table = Text(body, "table"),
+                DbSetName = Text(body, "dbSet"),
+                Route = Text(body, "route")
+            };
+        }
+
+        /// <summary>"- Irsaliye.IrsaliyeOnaylandi: { handler: X }", "- Olay: Handler" ya da "- { event: ..., handler: ... }"</summary>
+        private static ConsumeModel Consume(YamlNode node)
+        {
+            if (node is YamlMappingNode m && m.Children.Count == 1 && m.Children.First().Value is YamlScalarNode handlerScalar
+                && !m.Children.ContainsKey(new YamlScalarNode("event")))
+            {
+                return new ConsumeModel { Event = Scalar(m.Children.First().Key, "olay"), Handler = handlerScalar.Value?.Trim() ?? "" };
+            }
+
+            var map = Map(node, "events.consumes");
+            if (map.Children.ContainsKey(new YamlScalarNode("event")))
+            {
+                Allow(map, "events.consumes", "event", "handler");
+                return new ConsumeModel { Event = Text(map, "event") ?? "", Handler = Text(map, "handler") ?? throw At(map, "events.consumes: 'handler' zorunlu.") };
+            }
+
+            var (key, value) = map.Children.Count == 1 ? map.Children.First() : throw At(map, "events.consumes öğesi 'Olay: { handler: X }' olmalı.");
+            var body = Map(value, "events.consumes");
+            Allow(body, "events.consumes", "handler");
+            return new ConsumeModel { Event = Scalar(key, "olay"), Handler = Text(body, "handler") ?? throw At(body, "events.consumes: 'handler' zorunlu.") };
+        }
+
+        private static readonly Regex QuerySignature = new(@"^\s*(?<name>[\p{L}_][\p{L}\p{Nd}_]*)\s*\((?<params>[^)]*)\)\s*->\s*(?<ret>.+?)\s*$", RegexOptions.Compiled);
+
+        /// <summary>"stokBakiyesi(stokKartiId: Guid, depoId: Guid) -> decimal" ya da { name, parameters: { a: Guid }, returns }</summary>
+        private static QueryModel Query(YamlNode node)
+        {
+            if (node is YamlScalarNode s)
+            {
+                var match = QuerySignature.Match(s.Value ?? "");
+                if (!match.Success)
+                    throw At(node, $"Sorgu imzası okunamadı: '{s.Value}'. Biçim: ad(param: Tip, ...) -> DönüşTipi");
+                var parameters = match.Groups["params"].Value
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(p =>
+                    {
+                        var parts = p.Split(':', 2, StringSplitOptions.TrimEntries);
+                        if (parts.Length != 2)
+                            throw At(node, $"Sorgu parametresi 'ad: Tip' olmalı: '{p}'.");
+                        return new QueryParameterModel { Name = parts[0], Type = parts[1] };
+                    }).ToList();
+                return new QueryModel { Name = match.Groups["name"].Value, Parameters = parameters, Returns = match.Groups["ret"].Value };
+            }
+
+            var map = Map(node, "queries");
+            if (map.Children.Keys.Any(k => (k as YamlScalarNode)?.Value?.Contains('(') == true))
+                throw At(node, "Sorgu imzası ': ' içerdiği için YAML onu eşleme sandı; imzayı tırnak içine alın: - \"ad(p: Tip) -> Tip\".");
+            Allow(map, "queries", "name", "parameters", "returns");
+            return new QueryModel
+            {
+                Name = Text(map, "name") ?? throw At(map, "queries: 'name' zorunlu."),
+                Parameters = Get(map, "parameters") is { } ps
+                    ? Map(ps, "queries parameters").Children.Select(kv => new QueryParameterModel { Name = Scalar(kv.Key, "parametre"), Type = Scalar(kv.Value, "tip") }).ToList()
+                    : new(),
+                Returns = Text(map, "returns") ?? throw At(map, "queries: 'returns' zorunlu.")
+            };
+        }
+
+        /// <summary>"- Ad: { ... }" ya da "- { name: Ad, ... }" biçimindeki öğe.</summary>
+        private static (string Name, YamlMappingNode Body) NamedItem(YamlNode node, string where)
+        {
+            var map = Map(node, where);
+            if (map.Children.ContainsKey(new YamlScalarNode("name")))
+                return (Text(map, "name") ?? "", map);
+            if (map.Children.Count != 1)
+                throw At(map, $"{where}: 'Ad: {{ ... }}' ya da 'name' anahtarı bekleniyordu.");
+            var (key, value) = map.Children.First();
+            return (Scalar(key, $"{where} adı"), Map(value, where));
         }
 
         private static List<PermissionModel> Permissions(YamlNode node)

@@ -22,10 +22,12 @@ public class ModularGenerationTests
     private static CodeGenModel Modular(string yaml) =>
         ModelNormalizer.Normalize(new YamlModelReader().Read(yaml), PackCatalog.Load("modular-rest").ToModelRules());
 
-    [Fact]
-    public void Repodaki_modular_ornek_dosyalari_guncel()
+    [Theory]
+    [InlineData("stok.yaml")]
+    [InlineData("organizasyon.yaml")]
+    public void Repodaki_modular_ornek_dosyalari_guncel(string sample)
     {
-        var model = ModelReaders.Load(StokModel);
+        var model = ModelReaders.Load(Path.Combine(RepoRoot, "samples", "modular", sample));
         var files = CSharpLayerGenerator.Generate(PackCatalog.Load(model.Pack), model).Where(f => !f.Scaffold).ToList();
 
         var stale = files
@@ -34,9 +36,112 @@ public class ModularGenerationTests
             .Select(f => f.RelativePath)
             .ToList();
 
-        Assert.True(files.Count > 20, "modular-rest beklenenden az dosya üretti");
+        Assert.True(files.Count > 10, "modular-rest beklenenden az dosya üretti");
         Assert.True(stale.Count == 0,
-            "samples/modular/stok.yaml ile repo'daki üretilmiş dosyalar farklı; generator'ı yeniden çalıştırın:\n" + string.Join("\n", stale));
+            $"samples/modular/{sample} ile repo'daki üretilmiş dosyalar farklı; generator'ı yeniden çalıştırın:\n" + string.Join("\n", stale));
+    }
+
+    [Fact]
+    public void Numara_projeksiyon_tuketici_ve_sorgu_normalize_edilir()
+    {
+        var model = ModelReaders.Load(StokModel);
+
+        var fis = model.Entities.Single(e => e.Name == "MalzemeFisi");
+        Assert.Equal("MF", fis.Numbering!.Series);
+        Assert.Equal("Tarih", fis.Numbering.DateField);
+        Assert.True(fis.Numbering.Yearly);
+        Assert.Equal(6, fis.Numbering.Digits);
+
+        var bakiye = Assert.Single(model.Entities.Single(e => e.Name == "StokHareket").Projections!);
+        Assert.Equal(["StokKartiId", "DepoId"], bakiye.By);
+        Assert.Equal(["Miktar"], bakiye.Sum);
+        Assert.Equal("StokBakiyeler", bakiye.DbSetName);
+        Assert.Equal("stok_bakiye", bakiye.Table);
+
+        Assert.Equal(["MalzemeFisiOnaylandi", "MalzemeFisiIptalEdildi"], model.Consumes!.Select(c => c.Event));
+        var sorgu = Assert.Single(model.Queries!);
+        Assert.Equal("StokBakiyesi", sorgu.Name);
+        Assert.Equal(["StokKartiId", "DepoId"], sorgu.Parameters.Select(p => p.Name));
+        Assert.Equal("decimal", sorgu.Returns);
+    }
+
+    [Fact]
+    public void Baska_modulun_olayini_tuketen_isleyici_ve_contracts_referansi_uretilir()
+    {
+        var model = Modular("""
+            module: Fatura
+            namespace: Erp
+            dependsOn: [Irsaliye]
+            events:
+              consumes:
+                - Irsaliye.IrsaliyeOnaylandi: { handler: IrsaliyedenFatura }
+            queries:
+              - name: acikTutar
+                parameters: { cariId: Guid, tarih: "DateOnly?" }
+                returns: decimal
+            aggregates:
+              - name: Fatura
+                fields: { no: string(20)! }
+            """);
+        var files = CSharpLayerGenerator.Generate(PackCatalog.Load("modular-rest"), model).ToDictionary(f => f.RelativePath, f => f.Content);
+        string File(string suffix) => files.Single(kv => kv.Key.EndsWith(suffix, StringComparison.Ordinal)).Value;
+
+        var handler = File("Handlers/IrsaliyedenFatura.g.cs");
+        Assert.Contains("using Erp.Modules.Irsaliye.Contracts;", handler);
+        Assert.Contains("IIntegrationEventHandler<IrsaliyeOnaylandi>", handler);
+        Assert.Contains("TryBeginInboxAsync(olay, nameof(IrsaliyedenFatura)", handler);
+        Assert.Contains("AddIntegrationEventHandler<Erp.Modules.Irsaliye.Contracts.IrsaliyeOnaylandi, IrsaliyedenFatura>()", File("FaturaModule.g.cs"));
+        Assert.Contains(@"..\..\Irsaliye\Erp.Modules.Irsaliye.Contracts\Erp.Modules.Irsaliye.Contracts.csproj", File("Dependencies.g.props"));
+        Assert.Contains("Task<decimal> AcikTutarAsync(Guid cariId, DateOnly? tarih, CancellationToken ct);", File("IFaturaSorgulari.g.cs"));
+        Assert.Contains("module == \"Fatura\" && entity is \"Fatura\"", File("FaturaReferenceValidator.g.cs"));
+    }
+
+    [Fact]
+    public void Numara_projeksiyon_tuketici_ve_sorgu_dogrulamalari()
+    {
+        var ex = Assert.Throws<ModelValidationException>(() => Modular("""
+            module: Satis
+            events:
+              consumes:
+                - SiparisKapandi: { handler: Kapanis }
+                - Cari.CariAcildi: { handler: CariIsleyici }
+            queries:
+              - name: tutar
+                returns: para
+            aggregates:
+              - name: Musteri
+                numbering: { series: MS }
+                fields: { ad: string!, numara: string }
+              - name: Hareket
+                kind: defter
+                fields:
+                  tutar: decimal(18,2)!
+                  aciklama: string
+                  tersKaydiId: Guid
+                projections:
+                  - Ozet: { by: [aciklama], sum: [aciklama] }
+            """));
+
+        Assert.Contains(ex.Errors, e => e.Contains("numbering yalnızca kind: belge"));
+        Assert.Contains(ex.Errors, e => e.Contains("'Numara' alanı tanımlanamaz"));
+        Assert.Contains(ex.Errors, e => e.Contains("'TersKaydiId' defterde ayrılmıştır"));
+        Assert.Contains(ex.Errors, e => e.Contains("sum alanı 'Aciklama'") && e.Contains("decimal"));
+        Assert.Contains(ex.Errors, e => e.Contains("'Aciklama' hem by hem sum"));
+        Assert.Contains(ex.Errors, e => e.Contains("'SiparisKapandi'") && e.Contains("hiçbir komut bu olayı yayınlamıyor"));
+        Assert.Contains(ex.Errors, e => e.Contains("'Cari.CariAcildi'") && e.Contains("dependsOn"));
+        Assert.Contains(ex.Errors, e => e.Contains("Sorgu 'Tutar' dönüş tipi geçersiz"));
+    }
+
+    [Fact]
+    public void Tirnaksiz_sorgu_imzasi_anlasilir_hata_verir()
+    {
+        var ex = Assert.Throws<ModelReadException>(() => new YamlModelReader().Read("""
+            module: Stok
+            queries:
+              - bakiye(kartId: Guid) -> decimal
+            """));
+
+        Assert.Contains("tırnak", ex.Message);
     }
 
     [Fact]

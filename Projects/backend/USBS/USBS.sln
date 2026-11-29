@@ -217,6 +217,14 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "USBS.Modules.Stok.Contracts
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "USBS.Modules.Stok.Tests", "Modules\Stok\USBS.Modules.Stok.Tests\USBS.Modules.Stok.Tests.csproj", "{78D691FE-4D8C-48F5-B9C6-CDA99D7E5AE0}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Organizasyon", "Organizasyon", "{ADD811F2-AC52-4C2E-B235-72CAB0BF1162}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "USBS.Modules.Organizasyon", "Modules\Organizasyon\USBS.Modules.Organizasyon\USBS.Modules.Organizasyon.csproj", "{3E3E6560-AB01-419D-A255-14DAAA53477C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "USBS.Modules.Organizasyon.Contracts", "Modules\Organizasyon\USBS.Modules.Organizasyon.Contracts\USBS.Modules.Organizasyon.Contracts.csproj", "{5D12D872-DB13-4213-A8BC-4BCAB2931D9E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "USBS.Modules.Organizasyon.Tests", "Modules\Organizasyon\USBS.Modules.Organizasyon.Tests\USBS.Modules.Organizasyon.Tests.csproj", "{0C8F7FCA-2760-4134-BE30-A23AAAB23DAF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -423,6 +431,18 @@ Global
 		{78D691FE-4D8C-48F5-B9C6-CDA99D7E5AE0}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{78D691FE-4D8C-48F5-B9C6-CDA99D7E5AE0}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{78D691FE-4D8C-48F5-B9C6-CDA99D7E5AE0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3E3E6560-AB01-419D-A255-14DAAA53477C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3E3E6560-AB01-419D-A255-14DAAA53477C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3E3E6560-AB01-419D-A255-14DAAA53477C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3E3E6560-AB01-419D-A255-14DAAA53477C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5D12D872-DB13-4213-A8BC-4BCAB2931D9E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5D12D872-DB13-4213-A8BC-4BCAB2931D9E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5D12D872-DB13-4213-A8BC-4BCAB2931D9E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5D12D872-DB13-4213-A8BC-4BCAB2931D9E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0C8F7FCA-2760-4134-BE30-A23AAAB23DAF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0C8F7FCA-2760-4134-BE30-A23AAAB23DAF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0C8F7FCA-2760-4134-BE30-A23AAAB23DAF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0C8F7FCA-2760-4134-BE30-A23AAAB23DAF}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -515,6 +535,10 @@ Global
 		{3786E7CB-FE48-4C2C-AF6E-1896DB50DDA6} = {1003B6A8-E1B5-45A0-8E6D-DECC82EDDC05}
 		{D91ED6B3-4241-454D-B2C2-E09B7A5A756E} = {1003B6A8-E1B5-45A0-8E6D-DECC82EDDC05}
 		{78D691FE-4D8C-48F5-B9C6-CDA99D7E5AE0} = {1003B6A8-E1B5-45A0-8E6D-DECC82EDDC05}
+		{ADD811F2-AC52-4C2E-B235-72CAB0BF1162} = {17D0B65B-AA9A-4A9F-9FBC-82B63C5DADD2}
+		{3E3E6560-AB01-419D-A255-14DAAA53477C} = {ADD811F2-AC52-4C2E-B235-72CAB0BF1162}
+		{5D12D872-DB13-4213-A8BC-4BCAB2931D9E} = {ADD811F2-AC52-4C2E-B235-72CAB0BF1162}
+		{0C8F7FCA-2760-4134-BE30-A23AAAB23DAF} = {ADD811F2-AC52-4C2E-B235-72CAB0BF1162}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {8AFAB6EB-F0F7-47EF-958F-064C959E6ECE}

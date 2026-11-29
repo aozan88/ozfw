@@ -22,7 +22,7 @@ namespace USBS.Modules.Stok.Application
     internal sealed partial class StokHareketServisi(StokDbContext db, IValidator<StokHareketKaydet> validator, ExternalReferences referanslar)
     {
         private static readonly Expression<Func<StokHareket, StokHareketDto>> Projeksiyon = x =>
-            new StokHareketDto(x.Id, x.Tarih, x.StokKartiId, x.DepoId, x.Miktar, x.KaynakBelgeId, x.Aciklama);
+            new StokHareketDto(x.Id, x.Tarih, x.StokKartiId, x.DepoId, x.Miktar, x.KaynakBelgeId, x.Aciklama, x.TersKaydiId);
 
         private static readonly Func<StokHareket, StokHareketDto> Donustur = Projeksiyon.Compile();
 
@@ -44,13 +44,67 @@ namespace USBS.Modules.Stok.Application
 
         public async Task<Result<StokHareketDto>> OlusturAsync(StokHareketKaydet istek, CancellationToken ct)
         {
+            var sonuc = await EkleAsync(istek, ct);
+            if (sonuc.IsFailure)
+                return sonuc.Error!;
+
+            await db.SaveChangesAsync(ct);
+            return Donustur(sonuc.Value);
+        }
+
+        /// <summary>
+        /// Doğrular, ekler ve projeksiyonları günceller; kaydetmez (çağıranın iş birimine katılır). Olay işleyicileri
+        /// birden çok kaydı tek SaveChanges ile yazmak için bunu kullanır.
+        /// </summary>
+        internal async Task<Result<StokHareket>> EkleAsync(StokHareketKaydet istek, CancellationToken ct)
+        {
             if (await DogrulaAsync(null, istek, ct) is { } hata)
                 return hata;
 
             var kayit = new StokHareket(istek.Tarih, istek.StokKartiId, istek.DepoId, istek.Miktar, istek.KaynakBelgeId, istek.Aciklama);
             db.StokHareketler.Add(kayit);
+            await ProjeksiyonlariGuncelleAsync(kayit, ct);
+            return kayit;
+        }
+
+        /// <summary>Kaydı ters kayıtla düzeltir: decimal alanlar eksi işaretli yeni kayıt (kaynak değişmez).</summary>
+        public async Task<Result<StokHareketDto>> TersKayitAsync(Guid id, CancellationToken ct)
+        {
+            var sonuc = await TersKaydiEkleAsync(id, ct);
+            if (sonuc.IsFailure)
+                return sonuc.Error!;
+
             await db.SaveChangesAsync(ct);
-            return Donustur(kayit);
+            return Donustur(sonuc.Value);
+        }
+
+        /// <summary>Ters kaydı ekler ve projeksiyonları günceller; kaydetmez.</summary>
+        internal async Task<Result<StokHareket>> TersKaydiEkleAsync(Guid id, CancellationToken ct)
+        {
+            var kaynak = await db.StokHareketler.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (kaynak is null)
+                return Bulunamadi();
+            if (kaynak.TersKaydiId is not null)
+                return Error.Conflict("stok.stok-hareket.ters-kaydin-tersi", "Ters kayıt yeniden ters çevrilemez.");
+            if (db.StokHareketler.Local.Any(x => x.TersKaydiId == id) || await db.StokHareketler.AnyAsync(x => x.TersKaydiId == id, ct))
+                return Error.Conflict("stok.stok-hareket.zaten-ters-kayitli", "Bu kaydın ters kaydı zaten var.");
+
+            var ters = kaynak.TersKaydiOlustur();
+            db.StokHareketler.Add(ters);
+            await ProjeksiyonlariGuncelleAsync(ters, ct);
+            return ters;
+        }
+
+        private async Task ProjeksiyonlariGuncelleAsync(StokHareket kayit, CancellationToken ct)
+        {
+            var stokBakiye = db.StokBakiyeler.Local.FirstOrDefault(x => x.StokKartiId == kayit.StokKartiId && x.DepoId == kayit.DepoId)
+                ?? await db.StokBakiyeler.FirstOrDefaultAsync(x => x.StokKartiId == kayit.StokKartiId && x.DepoId == kayit.DepoId, ct);
+            if (stokBakiye is null)
+            {
+                stokBakiye = new StokBakiye(kayit.StokKartiId, kayit.DepoId);
+                db.StokBakiyeler.Add(stokBakiye);
+            }
+            stokBakiye.Ekle(kayit);
         }
 
         private async Task<Error?> DogrulaAsync(Guid? id, StokHareketKaydet istek, CancellationToken ct)
@@ -84,5 +138,23 @@ namespace USBS.Modules.Stok.Application
             "aciklama" => istek.Desc ? sorgu.OrderByDescending(x => x.Aciklama).ThenBy(x => x.Id) : sorgu.OrderBy(x => x.Aciklama).ThenBy(x => x.Id),
             _ => istek.Desc ? sorgu.OrderByDescending(x => x.Id) : sorgu.OrderBy(x => x.Id)
         };
+    }
+
+    /// <summary>StokBakiye okuma servisi (projeksiyon yalnızca StokHareket eklenince değişir).</summary>
+    internal sealed partial class StokBakiyeServisi(StokDbContext db)
+    {
+        public async Task<PagedResult<StokBakiyeDto>> ListeleAsync(PageRequest istek, Guid? stokKartiId, Guid? depoId, CancellationToken ct)
+        {
+            var sorgu = db.StokBakiyeler.AsNoTracking();
+            if (stokKartiId is not null)
+                sorgu = sorgu.Where(x => x.StokKartiId == stokKartiId);
+            if (depoId is not null)
+                sorgu = sorgu.Where(x => x.DepoId == depoId);
+
+            var toplam = await sorgu.CountAsync(ct);
+            var kayitlar = await sorgu.OrderBy(x => x.Id).Skip(istek.Skip).Take(istek.SafePageSize)
+                .Select(x => new StokBakiyeDto(x.Id, x.StokKartiId, x.DepoId, x.Miktar)).ToListAsync(ct);
+            return new PagedResult<StokBakiyeDto>(kayitlar, toplam, istek.SafePage, istek.SafePageSize);
+        }
     }
 }

@@ -90,6 +90,12 @@ dependsOn: [Organizasyon]          # modüller arası ref yalnızca bunlara
 permissions:
   - tanim.okuma: Stok tanımlarını görüntüle      # tam kod: stok.tanim.okuma
   - fis.onay
+events:
+  consumes:                        # inbox ile idempotent işleyici iskeleti (gövde elle)
+    - MalzemeFisiOnaylandi: { handler: FisOnayHareketleri }       # bu modülün olayı
+    - Irsaliye.IrsaliyeOnaylandi: { handler: IrsaliyeHareketleri }  # dependsOn'daki modülün olayı
+queries:                           # Contracts'ta IStokSorgulari (gövde elle); imza tırnaklı yazılır
+  - "stokBakiyesi(stokKartiId: Guid, depoId: Guid) -> decimal"
 aggregates:
   - name: Birim                    # kind: tanim (varsayılan)
     permissions: { read: tanim.okuma, write: tanim.yazma }
@@ -101,6 +107,7 @@ aggregates:
   - name: MalzemeFisi
     kind: belge
     route: malzeme-fisleri         # varsayılan: DbSet adının kebab-case hali
+    numbering: { series: MF, dateField: tarih }   # Numara: MF2026000001 (yearly: true, digits: 6 varsayılan)
     fields:
       tarih: date!
       depoId: ref(Organizasyon.Depo)!   # başka modül: FK yok, ExternalReferences ile doğrulanır
@@ -113,8 +120,10 @@ aggregates:
     commands:
       - onayla: { from: Taslak, to: Onayli, permission: fis.onay, raises: MalzemeFisiOnaylandi }
   - name: StokHareket
-    kind: defter                   # yalnızca ekleme
-    fields: { tarih: date!, miktar: "decimal(18,4)!" }
+    kind: defter                   # yalnızca ekleme + ters kayıt
+    fields: { tarih: date!, stokKartiId: ref(StokKarti)!, miktar: "decimal(18,4)!" }
+    projections:                   # her eklemede aynı kayıt işleminde güncellenen özet tablo
+      - StokBakiye: { by: [stokKartiId, depoId], sum: [miktar] }
 ```
 
 Uzun alan yazımı: `kod: { type: string(20), required: true, description: ..., column: ..., onDelete: cascade }`.
@@ -122,7 +131,10 @@ Uzun alan yazımı: `kod: { type: string(20), required: true, description: ..., 
 
 Doğrulama (hepsi tek seferde listelenir): paketin desteklemediği `kind`; `lines/states/commands` yalnızca belgede;
 komutun `from/to` durumları `states` içinde; izinler `permissions` listesinde; modüller arası `ref` için `dependsOn`;
-satır varlığına `ref` verilemez; aynı olay iki komutta yayınlanamaz; `Durum`, `Sira`, `<Belge>Id` ve taban alanları ayrılmıştır.
+satır varlığına `ref` verilemez; aynı olay iki komutta yayınlanamaz; `numbering` yalnızca belgede, `projections` yalnızca
+defterde (`sum` decimal alanlar); tüketilen yerel olayı bir komut yayınlamalı, başka modülün olayı için `dependsOn`;
+sorgu tipleri skaler (string, int, decimal, bool, Guid, DateOnly ...; `?` nullable); `Durum`, `Numara`, `Sira`,
+`<Belge>Id`, `TersKaydiId` ve taban alanları ayrılmıştır.
 
 ## Girdi formatları
 
@@ -191,8 +203,8 @@ ile DDL'in kolon/tip/null/PK/FK/index bazında aynı olması, repo'daki üretilm
 
 | Proje | İçerik |
 |---|---|
-| `<Kök>.Modules.<M>` | İç proje. `Domain/<E>.g.cs` (davranışlı aggregate: `private set`, kurucu, `Guncelle`; belgede `Durum`, `Satirlar`, komut metotları), `Infrastructure/<M>DbContext.g.cs` + `Configurations/` (şema, tekil index `is_deleted = false` filtreli, yerel ref FK'leri, satırlar cascade), `Application/<E>Dtos.g.cs`, `<E>Validator.g.cs` (FluentValidation), `<E>Servisi.g.cs`, `Api/<E>Controller.g.cs`, `<M>Module.g.cs` (`IOzFwModule`) |
-| `<Kök>.Modules.<M>.Contracts` | `<M>Permissions.g.cs` (sabitler + `PermissionDefinition` listesi), `<M>Contracts.g.cs` (belge durum enum'ları, entegrasyon olayları). Yalnızca `OzFw.Modular.Abstractions`'a bağlı |
+| `<Kök>.Modules.<M>` | İç proje. `Domain/<E>.g.cs` (davranışlı aggregate: `private set`, kurucu, `Guncelle`; belgede `Numara`, `Durum`, `Satirlar`, komut metotları; defterde `TersKaydiOlustur()` ve projeksiyon sınıfları), `Infrastructure/<M>DbContext.g.cs` (+ `dotnet ef` için `<M>DbContextDesignTimeFactory`) ve `Configurations/` (şema, tekil index `is_deleted = false` filtreli, yerel ref FK'leri, satırlar cascade), `Infrastructure/<M>ReferenceValidator.g.cs`, `Application/<E>Dtos.g.cs`, `<E>Validator.g.cs` (FluentValidation), `<E>Servisi.g.cs`, `Application/Handlers/<H>.g.cs`, `<M>Sorgulari.g.cs`, `Api/<E>Controller.g.cs`, `<M>Module.g.cs` (`IOzFwModule`), `Dependencies.g.props` |
+| `<Kök>.Modules.<M>.Contracts` | `<M>Permissions.g.cs` (sabitler + `PermissionDefinition` listesi), `<M>Contracts.g.cs` (belge durum enum'ları, entegrasyon olayları), `I<M>Sorgulari.g.cs`. Yalnızca `OzFw.Modular.Abstractions`'a ve diğer Contracts'lara bağlı |
 | `<Kök>.Modules.<M>.Tests` | `<M>ArchitectureTests.g.cs` (Domain → altyapı yok, Contracts bağımlılıkları, başka modülün iç assembly'si yok); kendi testleriniz aynı projede ayrı dosyalarda |
 
 Uçlar (`/api/<m>/<route>`):
@@ -200,27 +212,56 @@ Uçlar (`/api/<m>/<route>`):
 | Kind | Uçlar | Davranış |
 |---|---|---|
 | `tanim` | `GET` (sayfalı: `page`, `pageSize`, `sort`, `desc`), `GET {id}`, `POST`, `PUT {id}`, `DELETE {id}` | Tekillik (`409`), yerel/dış ref doğrulaması (`400`), yumuşak silme |
-| `belge` | + `POST {id}/<komut>` | Başlık + satırlar tek istekte; yalnızca ilk durumda düzenleme/silme (`409`); komut durum koruması, `raises` olayı aynı transaction'da outbox'a |
-| `defter` | `GET`, `GET {id}`, `POST` | Güncelleme/silme ucu yok (append-only) |
+| `belge` | + `POST {id}/<komut>` | Başlık + satırlar tek istekte; `numbering` varsa oluştururken numara (aynı transaction'da sayaç); yalnızca ilk durumda düzenleme/silme (`409`); komut durum koruması, `raises` olayı aynı transaction'da outbox'a |
+| `defter` | `GET`, `GET {id}`, `POST`, `POST {id}/ters-kayit` | Güncelleme/silme yok; düzeltme ters kayıtla (decimal alanlar eksi, `TersKaydiId`; bir kayıt bir kez, ters kayıt hiç çevrilemez — `409`). Her eklemede projeksiyonlar güncellenir |
+| projeksiyon | `GET /<route>?<by alanları>` | Salt okunur, sayfalı; `by` alanlarıyla süzülür (ör. `/api/stok/stok-bakiyeler?stokKartiId=...`) |
 
-İzinler `[HasPermission(<M>Permissions.X)]` olarak uçlara konur (okuma/yazma ve komut başına). Modüller arası `ref`
-için hedef modül (ya da Contracts istemcisi) `IExternalReferenceValidator` kaydeder; kayıtlı doğrulayıcı yoksa referans
-kabul edilir.
+İzinler `[HasPermission(<M>Permissions.X)]` olarak uçlara konur (okuma/yazma ve komut başına). Modüller arası `ref`:
+her modül kendi aggregate'leri için `<M>ReferenceValidator` (`IExternalReferenceValidator`) kaydeder; aynı süreçte
+`ref(Organizasyon.Depo)` alanını Organizasyon modülü doğrular. Hedef modül host'ta yoksa (ya da ayrı serviste ve henüz
+Contracts istemcisi yoksa) referans kabul edilir.
 
-Elle yazılan kod scaffold dosyalarında partial metotlarla eklenir (gövde yazılmazsa derleyici çağrıyı kaldırır):
+**Olay tüketimi** (`events.consumes`): her işleyici `IIntegrationEventHandler<T>`; üretilmiş `HandleAsync` önce inbox'a
+bakar (aynı olay ikinci kez işlenmez), sonra elle yazılan `IsleAsync`'i çağırır ve değişiklikleri inbox kaydıyla tek
+`SaveChanges`'te yazar. Defter servislerinin `EkleAsync`/`TersKaydiEkleAsync` metotları kaydetmeden çalışır; işleyici
+birden çok hareketi tek kayıt işleminde yazar. Başka modülün olayı için o modülün Contracts projesi `Dependencies.g.props`
+ile referans alınır (modül csproj'u bu dosyayı içe aktarır).
+
+**Sorgular** (`queries`): Contracts'ta `I<M>Sorgulari`, iç uygulama `<M>Sorgulari` (gövdeler `<M>Sorgulari.cs`'te; yeni
+sorgu eklenip gövdesi yazılmazsa derleme hatası hangi sorgunun eksik olduğunu söyler). Diğer modüller arayüzü DI'dan alır.
+
+Elle yazılan kod scaffold dosyalarında partial metotlarla eklenir:
 
 | Kanca | Yer |
 |---|---|
 | `partial void <Komut>Kurallari(ref Result sonuc)`, `<Komut>Sonrasi()` | `Domain/<E>.cs` |
 | `partial void KaydetKurallari(Guid? id, <E>Kaydet istek, ref Error? hata)` | `Application/<E>Servisi.cs` |
 | `partial void KurallariEkle()` | validator (ayrı partial dosya) |
-| `partial void RegisterModule(...)`, `ConfigureDatabase(...)` | `<M>Module.cs` (olay tüketicileri, ek servisler) |
+| `private partial Task IsleAsync(<Olay> olay, CancellationToken ct)` | `Application/Handlers/<H>.cs` (`Db`, `Services`) |
+| `public partial Task<T> <Sorgu>Async(...)` | `Application/<M>Sorgulari.cs` (`Db`) |
+| `partial void RegisterModule(...)`, `ConfigureDatabase(...)` | `<M>Module.cs` (ek servisler) |
 | `partial void ConfigurePartial(...)`, `ConfigureModulePartial(...)` | EF eşlemeleri (ayrı partial dosya) |
 
-Şema code-first'tür: SQL DDL üretilmez; modülün `InitializeAsync`'i bekleyen migration'ları uygular
-(`MigrateModuleAsync`). Migration alma adımı (design-time factory + `dotnet ef migrations add`) henüz üretilmiyor. Testlerde `IModuleDatabaseProvider` kaydedilerek tüm modüller EF InMemory'ye alınır
-(bkz. `USBS.Modules.Stok.Tests/StokModuleTests.cs`).
+### Veritabanı (code-first)
 
-Şimdilik üretilmeyenler (Aşama 2'nin kalanı): numara serisi (`numbering`), defter projeksiyonları (`projections`) ve ters
-kayıt yardımcısı, olay tüketici iskeleti (`events.consumes`), Contracts sorguları (`queries`), `xmin` eşzamanlılık,
-migration'ın otomatik alınması, `ApplyQuery` filtre ucu, `--from-db` okuyucu (Aşama 3).
+SQL DDL üretilmez. Migration almak için (araç bir kez: `dotnet tool install --global dotnet-ef`):
+
+```bash
+dotnet ef migrations add Ilk --project Projects/backend/USBS/Modules/Stok/USBS.Modules.Stok --output-dir Infrastructure/Migrations
+```
+
+Üretilen `<M>DbContextDesignTimeFactory` çalışma zamanıyla aynı konvansiyonları kullanır (Npgsql, snake_case, modül
+şemasında `__ef_migrations_history`); bağlantı dizesi `OZFW_DESIGN_CONNECTION`'dan okunur, migration almak için veritabanı
+gerekmez. Migration'ları modülün `InitializeAsync`'i (`MigrateModuleAsync`) uygular (`Database:MigrateOnStartup=false`
+ile kapatılır). Konvansiyonlar justERP'yle aynıdır: `timestamptz` (`DateTimeOffset`), `created_at`/`updated_at`/`is_deleted`,
+Guid v7, ve PostgreSQL'de her satırın `xmin`'i iyimser kilit belirtecidir (eşzamanlı değişiklikte `409`). Numara serileri
+modül şemasındaki `number_series` tablosundadır. Testlerde `IModuleDatabaseProvider` kaydedilerek tüm modüller EF
+InMemory'ye alınır (bkz. `USBS.Modules.Stok.Tests/StokModuleTests.cs`).
+
+**Aşama 2a'da üretilmiş modülleri yükseltme:** csproj scaffold olduğu için yenilenmez; modül csproj'una
+`<PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />` ve
+`<Import Project="Dependencies.g.props" Condition="Exists('Dependencies.g.props')" />` satırlarını ekleyin.
+
+Şimdilik üretilmeyenler: `ApplyQuery` filtre ucu, istemciden gelen sürümle iyimser kilit (DTO'da `xmin`), numara serisinde
+şube kapsamı, mikroservis topolojisi için Contracts HTTP istemcisi ve broker taşıması (Aşama 5), `--from-db` okuyucu (Aşama 3),
+classic-usbs için konvansiyon profili (`timestamptz`, denetim kolonu adları).

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Organizasyon: iç proje (Domain/Application/Infrastructure/Api klasörleri). Diğer modüller yalnızca
+       USBS.Modules.Organizasyon.Contracts'a referans verebilir. -->
+  <PropertyGroup>
+    <RootNamespace>USBS.Modules.Organizasyon</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- dotnet ef migrations add için (yalnızca tasarım zamanı) -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\..\..\Frameworks\OzFw\OzFw.Modular\OzFw.Modular\OzFw.Modular.csproj" />
+    <ProjectReference Include="..\USBS.Modules.Organizasyon.Contracts\USBS.Modules.Organizasyon.Contracts.csproj" />
+  </ItemGroup>
+
+  <!-- dependsOn modüllerinin Contracts referansları (modelden üretilir) -->
+  <Import Project="Dependencies.g.props" Condition="Exists('Dependencies.g.props')" />
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="$(AssemblyName).Tests" />
+  </ItemGroup>
+
+</Project>

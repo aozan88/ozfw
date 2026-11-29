@@ -1,0 +1,15 @@
+namespace {{ v.ns }}.Application
+{
+    /// <summary>
+    /// Sorgu gövdeleri. Bu dosya bir kez oluşturulur, sonra sizindir; modele yeni sorgu eklerseniz gövdesini buraya ekleyin
+    /// (eklenmezse derleyici hangi sorgunun eksik olduğunu söyler).
+    /// </summary>
+    internal sealed partial class {{ m.QueriesClass }}
+    {
+{{~ for q in m.Queries ~}}
+        public partial Task<{{ q.ReturnType }}> {{ q.Method }}({{ q.FullParamList }}) =>
+            throw new NotImplementedException("{{ m.Name }}.{{ q.Name }} sorgusu henüz yazılmadı.");
+
+{{~ end ~}}
+    }
+}

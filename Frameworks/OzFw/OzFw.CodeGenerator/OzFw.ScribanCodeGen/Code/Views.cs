@@ -53,6 +53,19 @@ namespace OzFw.ScribanCodeGen.Code
         public bool HasExternalRefs => Entities.Any(e => e.HasExternalRefs || (e.Lines?.HasExternalRefs ?? false));
         /// <summary>Aggregate'ler ve satır varlıkları (DbContext/konfigürasyon için).</summary>
         public List<EntityView> AllEntities => Entities.SelectMany(e => e.Lines == null ? new[] { e } : new[] { e, e.Lines }).ToList();
+        public List<ProjectionView> Projections => Entities.SelectMany(e => e.Projections).ToList();
+        public List<ConsumerView> Consumers { get; init; } = new();
+        public bool HasConsumers => Consumers.Count > 0;
+        public List<QueryView> Queries { get; init; } = new();
+        public bool HasQueries => Queries.Count > 0;
+        public string QueriesInterface => $"I{Name}Sorgulari";
+        public string QueriesClass => $"{Name}Sorgulari";
+        /// <summary>dependsOn modüllerinin Contracts projeleri (modül projesine göreli; Dependencies.g.props).</summary>
+        public List<DependencyView> Dependencies => DependsOn.Select(d => new DependencyView
+        {
+            Module = d,
+            ContractsProject = $@"..\..\{d}\{NamespaceRoot}.Modules.{d}.Contracts\{NamespaceRoot}.Modules.{d}.Contracts.csproj"
+        }).ToList();
 
         public static ModuleView From(CodeGenModel model, int apiPort)
         {
@@ -89,9 +102,78 @@ namespace OzFw.ScribanCodeGen.Code
                     IdName = e.Name + "Id",
                     Command = c.Name,
                     Description = c.Description
-                })).OrderBy(x => x.Name, StringComparer.Ordinal).ToList()
+                })).OrderBy(x => x.Name, StringComparer.Ordinal).ToList(),
+                Consumers = (model.Consumes ?? new()).Select(c =>
+                {
+                    var parts = c.Event.Split('.');
+                    var module = parts.Length == 2 ? parts[0] : model.Module;
+                    return new ConsumerView
+                    {
+                        Handler = c.Handler,
+                        Event = parts[^1],
+                        IsLocal = parts.Length == 1,
+                        EventNamespace = $"{root}.Modules.{module}.Contracts"
+                    };
+                }).ToList(),
+                Queries = (model.Queries ?? new()).Select(q => new QueryView
+                {
+                    Name = q.Name,
+                    ReturnType = q.Returns,
+                    ParamList = string.Join(", ", q.Parameters.Select(p => $"{p.Type} {Naming.ToCamelIdentifier(p.Name)}"))
+                }).ToList()
             };
         }
+    }
+
+    public sealed class DependencyView
+    {
+        public required string Module { get; init; }
+        public required string ContractsProject { get; init; }
+    }
+
+    public sealed class ConsumerView
+    {
+        public required string Handler { get; init; }
+        public required string Event { get; init; }
+        public required bool IsLocal { get; init; }
+        public required string EventNamespace { get; init; }
+    }
+
+    public sealed class QueryView
+    {
+        public required string Name { get; init; }
+        public required string ReturnType { get; init; }
+        /// <summary>"Guid stokKartiId, Guid depoId" (CancellationToken hariç).</summary>
+        public required string ParamList { get; init; }
+        public string Method => Name + "Async";
+        public string FullParamList => ParamList.Length == 0 ? "CancellationToken ct" : ParamList + ", CancellationToken ct";
+    }
+
+    public sealed class ProjectionView
+    {
+        public required string Name { get; init; }
+        public required string Table { get; init; }
+        public required string DbSetName { get; init; }
+        public required string Route { get; init; }
+        public required List<FieldView> By { get; init; }
+        public required List<FieldView> Sum { get; init; }
+        public string Var => Naming.ToCamelIdentifier(Name);
+        /// <summary>"Guid stokKartiId, Guid depoId"</summary>
+        public string ByParams => string.Join(", ", By.Select(f => $"{f.EntityType} {f.ParamName}"));
+        /// <summary>"kayit.StokKartiId, kayit.DepoId"</summary>
+        public string ByArgsKayit => string.Join(", ", By.Select(f => $"kayit.{f.Name}"));
+        /// <summary>"x.StokKartiId == kayit.StokKartiId &amp;&amp; x.DepoId == kayit.DepoId"</summary>
+        public string MatchKayit => string.Join(" && ", By.Select(f => $"x.{f.Name} == kayit.{f.Name}"));
+        public string IndexExpression => By.Count == 1 ? $"x => x.{By[0].Name}" : $"x => new {{ {string.Join(", ", By.Select(f => "x." + f.Name))} }}";
+        /// <summary>"Guid Id, Guid StokKartiId, Guid DepoId, decimal Miktar"</summary>
+        public string DtoParams => string.Join(", ", new[] { "Guid Id" }
+            .Concat(By.Select(f => $"{f.EntityType} {f.Name}"))
+            .Concat(Sum.Select(f => $"decimal {f.Name}")));
+        public string DtoArgsX => string.Join(", ", new[] { "x.Id" }.Concat(By.Concat(Sum).Select(f => $"x.{f.Name}")));
+        /// <summary>Liste filtresi parametreleri: "Guid? stokKartiId, Guid? depoId"</summary>
+        public string FilterParams => string.Join(", ", By.Select(f => $"{f.EntityType.TrimEnd('?')}? {f.ParamName}"));
+        public string FilterArgs => string.Join(", ", By.Select(f => f.ParamName));
+        public string FromQueryParams => string.Join(", ", By.Select(f => $"[FromQuery] {f.EntityType.TrimEnd('?')}? {f.ParamName}"));
     }
 
     public sealed record BaseColumnView(string Name, string Column, string ColumnType, bool Nullable);
@@ -211,6 +293,26 @@ namespace OzFw.ScribanCodeGen.Code
 
         public bool HasCommands => Commands.Count > 0;
 
+        public List<ProjectionView> Projections { get; init; } = new();
+        public bool HasProjections => Projections.Count > 0;
+        public string? NumberingSeries { get; init; }
+        public bool HasNumbering => NumberingSeries != null;
+        public int NumberingDigits { get; init; }
+        /// <summary>Numara dönemi ifadesi: "istek.Tarih.Year", "DateTime.UtcNow.Year" ya da "null" (yıllık değil).</summary>
+        public string NumberingYear { get; init; } = "null";
+        public List<FieldView> DecimalFields => Fields.Where(f => f.IsDecimal).ToList();
+        /// <summary>Ters kayıt kurucu argümanları: decimal alanlar eksi işaretli ("-kaynak.Miktar"), diğerleri aynen.</summary>
+        public string ReversalArgs => string.Join(", ", Fields.Select(f => f.IsDecimal ? $"-kaynak.{f.Name}" : $"kaynak.{f.Name}"));
+        /// <summary>DTO'ya eklenen üretici alanları (Numara, Durum, TersKaydiId) ile tam okuma modeli parametreleri.</summary>
+        public string FullDtoParams => DtoParams
+            + (HasNumbering ? ", string Numara" : "")
+            + (HasStates ? $", {StateEnum} Durum" : "")
+            + (IsDefter ? ", Guid? TersKaydiId" : "");
+        public string FullDtoArgsX => DtoArgsX
+            + (HasNumbering ? ", x.Numara" : "")
+            + (HasStates ? ", x.Durum" : "")
+            + (IsDefter ? ", x.TersKaydiId" : "");
+
         /// <summary>Liste ucunun DTO'su: satırlı belgede satırsız özet, diğerlerinde tam DTO.</summary>
         public string ListDto => HasLines ? Name + "ListeDto" : Name + "Dto";
 
@@ -259,7 +361,21 @@ namespace OzFw.ScribanCodeGen.Code
                 }).ToList(),
                 Uniques = (e.Unique ?? new()).Select(u => UniqueView.From(u, fields, e.Name)).ToList(),
                 ReadPermission = Const(e.ReadPermission),
-                WritePermission = write
+                WritePermission = write,
+                NumberingSeries = e.Numbering?.Series,
+                NumberingDigits = e.Numbering?.Digits ?? 6,
+                NumberingYear = e.Numbering == null || e.Numbering.Yearly == false
+                    ? "null"
+                    : e.Numbering.DateField != null ? $"istek.{e.Numbering.DateField}.Year" : "DateTime.UtcNow.Year",
+                Projections = (e.Projections ?? new()).Select(p => new ProjectionView
+                {
+                    Name = p.Name,
+                    Table = p.Table!,
+                    DbSetName = p.DbSetName!,
+                    Route = p.Route ?? Naming.ToKebab(p.DbSetName!),
+                    By = p.By.Select(n => fields.First(f => f.Name == n)).ToList(),
+                    Sum = p.Sum.Select(n => fields.First(f => f.Name == n)).ToList()
+                }).ToList()
             };
         }
 

@@ -8,10 +8,12 @@ using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OzFw.Modular.Modules;
+using OzFw.Modular.Outbox;
 using OzFw.Modular.Persistence;
 using USBS.Modules.Stok.Application;
 using USBS.Modules.Stok.Contracts;
 using USBS.Modules.Stok.Infrastructure;
+using USBS.Modules.Stok.Application.Handlers;
 
 namespace USBS.Modules.Stok
 {
@@ -37,10 +39,15 @@ namespace USBS.Modules.Stok
             services.AddValidatorsFromAssemblyContaining<StokModule>(includeInternalTypes: true);
             services.AddOzFwExternalReferences();
             services.AddPermissionDefinitions(StokPermissions.All);
+            services.AddScoped<IExternalReferenceValidator, StokReferenceValidator>();
             services.AddScoped<BirimServisi>();
             services.AddScoped<MalzemeFisiServisi>();
             services.AddScoped<StokHareketServisi>();
             services.AddScoped<StokKartiServisi>();
+            services.AddScoped<StokBakiyeServisi>();
+            services.AddScoped<IStokSorgulari, StokSorgulari>();
+            services.AddIntegrationEventHandler<MalzemeFisiOnaylandi, FisOnayHareketleri>();
+            services.AddIntegrationEventHandler<MalzemeFisiIptalEdildi, FisIptalHareketleri>();
 
             RegisterModule(services, configuration);
         }

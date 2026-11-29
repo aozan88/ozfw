@@ -59,4 +59,46 @@ public class ExtensionPointTests
         Assert.False(scope.ServiceProvider.GetRequiredService<TestDbContext>().Database.IsRelational());
         Assert.Equal(["Deneme/deneme"], saglayici.Cagrilar);
     }
+
+    [Fact]
+    public async Task Numara_serisi_donem_basina_artar_ve_is_birimine_katilir()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var options = new DbContextOptionsBuilder<TestDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+
+        await using (var db = new TestDbContext(options))
+        {
+            // Aynı iş biriminde iki numara: izlenen satır kullanılır
+            Assert.Equal("MF2026000001", await db.NextNumberAsync("MF", 2026, 6, ct));
+            Assert.Equal("MF2026000002", await db.NextNumberAsync("MF", 2026, 6, ct));
+            Assert.Equal("MF2027000001", await db.NextNumberAsync("MF", 2027, 6, ct));
+            Assert.Equal("SY0001", await db.NextNumberAsync("SY", null, 4, ct));
+            await db.SaveChangesAsync(ct);
+        }
+
+        await using (var db = new TestDbContext(options))
+        {
+            Assert.Equal("MF2026000003", await db.NextNumberAsync("MF", 2026, 6, ct));
+            // Kaydedilmeyen numara harcanmaz
+        }
+
+        await using (var db = new TestDbContext(options))
+        {
+            Assert.Equal("MF2026000003", await db.NextNumberAsync("MF", 2026, 6, ct));
+            Assert.Equal(3, await db.NumberSeries.CountAsync(ct));
+        }
+    }
+
+    [Fact]
+    public void Tasarim_zamani_secenekleri_npgsql_ve_snake_case_kullanir_xmin_belirteci_eklenir()
+    {
+        using var db = new TestDbContext(PersistenceExtensions.DesignTimeOptions<TestDbContext>("deneme", "Host=localhost;Database=yok"));
+
+        var script = db.Database.GenerateCreateScript();
+        Assert.Contains("CREATE TABLE deneme.number_series (", script);
+        Assert.Contains("CREATE TABLE deneme.urunler (", script);
+        Assert.DoesNotContain("xmin", script);
+        Assert.True(db.Model.FindEntityType(typeof(Urun))!.FindProperty(Persistence.ModuleDbContext.ConcurrencyTokenProperty)!.IsConcurrencyToken);
+        Assert.Null(db.Model.FindEntityType(typeof(Outbox.OutboxMessage))!.FindProperty(Persistence.ModuleDbContext.ConcurrencyTokenProperty));
+    }
 }
