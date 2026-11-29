@@ -116,6 +116,14 @@ dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- -
 
 Çıktı `Projects/backend/USBS/Modules/Stok/`; paketler, YAML yazımı ve kancalar için [docs/codegen.md](docs/codegen.md).
 
+**Var olan veritabanından başlamak.** `import --from-db` PostgreSQL şemasını okuyup şema başına taslak YAML yazar
+(tanım/belge/defter tahmini, satır tabloları, numara serisi, projeksiyonlar, referanslar; gözden geçirilecek noktalar
+yorum olarak). Taslak gözden geçirildikten sonra yukarıdaki gibi üretilir:
+
+```bash
+dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- import --from-db env:OZFW_DB --out model/
+```
+
 ---
 
 ## Repo yapısı
@@ -169,7 +177,7 @@ Her modül aynı katman düzenini izler:
 | `OzFwBaseInfrastructure` | ✅ | `GenericRepository<T>` (filtreli listeleme, toplu ekle/güncelle/sil), `ISoftDeletable` ile soft-delete, oluşturan/değiştiren bilgisini dolduran `OzFwDbContext` |
 | `OzFw.ServiceBase` | ✅ | `BaseService<TEntity, TDto>`: tüm CRUD hazır, override ile özelleştirilir; RuleSet'li istek validation'ları |
 | `OzFw.ApiBase` | ✅ | `BaseController`: getById, getAll, create, manyCreate, update, manyUpdate, deleteByFilter, delete; `AddOzFwControllers()` |
-| `OzFw.CodeGenerator` | ✅ | YAML / JSON / CSV / DBML / Mermaid → şablon paketleri: `classic-usbs` (PostgreSQL DDL + USBS katmanları), `modular-rest` (OzFw.Modular modülü: tanım/belge/defter); manifest + `--check` |
+| `OzFw.CodeGenerator` | ✅ | YAML / JSON / CSV / DBML / Mermaid → şablon paketleri: `classic-usbs` (PostgreSQL DDL + USBS katmanları), `modular-rest` (OzFw.Modular modülü: tanım/belge/defter); manifest + `--check`; `import --from-db` (PostgreSQL → taslak YAML) |
 | `OzFw.EventManagement` | ✅ | `IEventBus`; RabbitMQ ve Kafka uygulamaları |
 | `OzFw.Logging` | ✅ | Serilog yapılandırması, Elasticsearch (isteğe bağlı), Graylog |
 | `OzFw.Caching` | ✅ | `IKonCache`, Redis uygulaması |

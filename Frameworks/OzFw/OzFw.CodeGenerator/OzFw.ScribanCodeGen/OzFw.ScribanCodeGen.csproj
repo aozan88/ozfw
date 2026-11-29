@@ -17,6 +17,7 @@
   <ItemGroup>
     <PackageReference Include="Scriban" />
     <PackageReference Include="YamlDotNet" />
+    <PackageReference Include="Npgsql" />
   </ItemGroup>
 
 </Project>
