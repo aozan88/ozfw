@@ -17,12 +17,7 @@ namespace {{ m.ApiNs }}
                 LoggingServiceExtensions.AddLoggingDefaults(builder);
             }
 
-            builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen(options =>
-            {
-                options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo { Title = "{{ m.Name }} API", Version = "v1" });
-            });
-            builder.Services.AddOpenApi();
+            builder.Services.AddOzFwOpenApi("{{ m.Name }} API");
             builder.Services.AddOzFwControllers();
             builder.Services.AddHttpContextAccessor();
 
@@ -41,9 +36,7 @@ namespace {{ m.ApiNs }}
             app.UseSerilogRequestLogging();
             if (app.Environment.IsDevelopment())
             {
-                app.MapOpenApi();
-                app.UseSwagger();
-                app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "{{ m.Name }} API v1"));
+                app.MapOzFwApiReference(); // /openapi/v1.json, /scalar
             }
 
             app.UseHttpsRedirection();

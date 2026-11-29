@@ -88,8 +88,8 @@ içinde birleştiren bir **süreç içi (in-process) birleştirici**. Aspire pak
 
 | Bulgu | Etki | Yer |
 |---|---|---|
-| İki modül de `SwaggerDoc("v1")` ekliyor | Birleşik modda her istek 500 | `SistemApiProject.cs`, `OrtakApiProject.cs` |
-| Session, Swagger, logging kayıtları her modülde tekrar | Çift kayıt, beklenmeyen davranış | `*ApiProject.cs` |
+| İki modül de aynı `v1` OpenAPI dokümanını ekliyor (Swashbuckle'dan yerleşik OpenAPI + Scalar'a geçildi, sorun duruyor) | Birleşik modda çakışma | `SistemApiProject.cs`, `OrtakApiProject.cs` |
+| Session, OpenAPI, logging kayıtları her modülde tekrar | Çift kayıt, beklenmeyen davranış | `*ApiProject.cs` |
 | Modüller aynı `DefaultConnection`'ı okuyor | Modül başına farklı DB verilemez (tek DB kararıyla şimdilik sorun değil) | appsettings |
 | Yalnızca Ortak'ın middleware'i uygulanıyor | Sistem'e özgü middleware çalışmaz | `USBS.AppHost/Program.cs` |
 | `ScalarMiddleware` her isteğe yanıt yazıyor, `ApiServiceProject` kullanılmıyor | Ölü/zararlı kod | `USBS.AppHost/` |
@@ -271,7 +271,7 @@ için framework'te yapılması gerekenleri gösterir.
 |---|---|---|---|---|
 | PostgreSQL | ✅ Tek desteklenen DB | — | `postgres` (+ PostGIS gerekirse `postgis/postgis`) | Yüksek |
 | MSSQL | ❌ | `Database:Provider`, `UseSqlServer`, generator DDL lehçesi, legacy timestamp ayarının sağlayıcıya göre yönetimi | `mcr.microsoft.com/mssql/server` | Orta |
-| MySQL | ❌ | Aynı; EF sağlayıcısı (Pomelo) .NET 9 / EF 9 uyumluluğu doğrulanmalı | `mysql` | Orta |
+| MySQL | ❌ | Aynı; EF sağlayıcısı (Pomelo) .NET 10 / EF 10 uyumluluğu doğrulanmalı | `mysql` | Orta |
 | RabbitMQ | ✅ Gerçek istemci | Bağlantı/kanal paylaşımı, yeniden bağlanma, consumer örneği | `rabbitmq:*-management` | Yüksek |
 | Kafka | ⚠ Sahte | Confluent.Kafka ile gerçek publish/consume, topic/grup yönetimi | `apache/kafka` (KRaft, ZooKeeper'sız) | Orta |
 | Redis | ⚠ Sahte | StackExchange.Redis ile `IKonCache` | `redis` | Orta |
@@ -342,7 +342,7 @@ Toplam kabaca 1,5–2 hafta (ortam hazırsa). C1–C2 bileşenler kurulmadan `in
 3. `ozfw` komutu: generator CLI genişletilerek mi (`ozfw generate`, `ozfw up`, `ozfw compose`), yoksa ayrı bir araç mı?
    Öneri: tek araç — profil, generator ve çalıştırıcı aynı modeli paylaşıyor.
 4. Demo ortamı hangi sunucuda/bulutta olacak (Kubernetes adımının önceliğini belirler)?
-5. Aspire sürümü: 9.5 (mevcut .NET 9 SDK ile) mı, 13.x (muhtemelen .NET 10 SDK gerektirir; doğrulanmalı) mı?
+5. ~~Aspire sürümü: 9.5 mi, 13.x mi?~~ Repo .NET 10'a geçti; 13.x hattı kullanılır (USBS.Web, Aspire 13.6.5 ile derleniyor).
 
 ## 9. Riskler
 

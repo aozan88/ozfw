@@ -1,6 +1,6 @@
 # OzFW
 
-**.NET 9 için modüler mikroservis altyapısı ve model tabanlı kod üretici.**
+**.NET 10 (LTS) için modüler mikroservis altyapısı ve model tabanlı kod üretici.**
 
 OzFW iki problemi birlikte çözmeyi hedefler:
 
@@ -33,22 +33,27 @@ Repo içindeki **USBS** uygulaması bu altyapının örnek kullanımıdır.
 
 ## Hızlı başlangıç
 
-**Gereksinimler:** .NET 9 SDK, PostgreSQL (servisleri veriyle çalıştırmak için). RabbitMQ/Kafka, Redis ve
-ELK/Graylog isteğe bağlıdır.
+**Gereksinimler:** .NET 10 SDK (sürüm `global.json`'da), PostgreSQL (servisleri veriyle çalıştırmak için).
+RabbitMQ/Kafka, Redis ve ELK/Graylog isteğe bağlıdır.
 
 ```bash
 git clone https://github.com/aozan88/ozfw.git
 cd ozfw/Projects/backend/USBS
 dotnet build USBS.sln
-dotnet test USBS.sln
+dotnet test --solution USBS.sln
 ```
+
+Hedef çatı ve ortak derleme ayarları kökteki `Directory.Build.props`'ta, tüm paket sürümleri
+`Directory.Packages.props`'ta (merkezi paket yönetimi) tutulur; csproj'lar sürüm içermez. Testler xUnit v3 ile
+Microsoft.Testing.Platform üzerinde çalışır (`global.json` → `test.runner`).
 
 Her API kendi profiliyle bağımsız çalışır:
 
 ```bash
 cd USBS.Services/Ornek/USBS.Ornek.API
 dotnet run --launch-profile Ornek.API-Development
-# Swagger: https://localhost:24300/swagger
+# API arayüzü (Scalar): https://localhost:24300/scalar
+# OpenAPI dokümanı:     https://localhost:24300/openapi/v1.json
 ```
 
 Bağlantı dizesi `appsettings.Development.json` içindeki `ConnectionStrings:DefaultConnection` anahtarındadır.

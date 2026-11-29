@@ -3,7 +3,7 @@
     "Ortak.API-Development": {
       "commandName": "Project",
       "launchBrowser": true,
-      "launchUrl": "swagger",
+      "launchUrl": "scalar",
       "environmentVariables": {
         "USE_DOCKER": "false",
         "ASPNETCORE_ENVIRONMENT": "Development"
@@ -24,7 +24,7 @@
     "Ortak.API-Docker": {
       "commandName": "Project",
       "launchBrowser": true,
-      "launchUrl": "swagger",
+      "launchUrl": "scalar",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Docker",
         "USE_DOCKER": "true"

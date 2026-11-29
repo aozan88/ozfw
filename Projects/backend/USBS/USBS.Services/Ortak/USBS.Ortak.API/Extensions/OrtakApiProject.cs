@@ -27,20 +27,7 @@ namespace Ortak.API
                 options.Cookie.IsEssential = true;
             });
 
-            // Register Swagger only for Ortak.API
-            builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen(options =>
-            {
-                options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
-                {
-                    Title = "Ortak API",
-                    Version = "v1",
-                    Description = "API for Ortak data and configurations"
-                });
-
-            });
-
-            builder.Services.AddOpenApi();
+            builder.Services.AddOzFwOpenApi("Ortak API", "API for Ortak data and configurations");
             builder.Services.AddOzFwControllers();
             builder.Services.AddHttpContextAccessor();
 
@@ -82,14 +69,7 @@ namespace Ortak.API
 
             if (app.Environment.IsDevelopment())
             {
-                app.MapOpenApi();
-                app.UseSwagger();
-                app.UseSwaggerUI(c =>
-                {
-                    c.SwaggerEndpoint("/swagger/v1/swagger.json", "Ortak API v1");
-                    c.RoutePrefix = "swagger";
-                });
-                
+                app.MapOzFwApiReference();
             }
 
             app.UseHttpsRedirection();

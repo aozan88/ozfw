@@ -4,7 +4,7 @@
     "{{ m.Name }}.API-Development": {
       "commandName": "Project",
       "launchBrowser": true,
-      "launchUrl": "swagger",
+      "launchUrl": "scalar",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "USE_DOCKER": "false"
