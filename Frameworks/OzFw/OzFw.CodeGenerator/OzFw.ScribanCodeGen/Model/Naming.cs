@@ -59,6 +59,44 @@ namespace OzFw.ScribanCodeGen.Model
             return sb.ToString();
         }
 
+        /// <summary>PascalCase → kebab-case (route parçası): "MalzemeFisi" → "malzeme-fisi".</summary>
+        public static string ToKebab(string value) => ToSnake(value).Replace('_', '-');
+
+        /// <summary>PascalCase → camelCase; C# anahtar kelimesiyse '@' öneki alır (parametre adı olarak kullanılır).</summary>
+        public static string ToCamelIdentifier(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+                return value;
+            var camel = char.ToLowerInvariant(value[0]) + value[1..];
+            return CSharpKeywords.Contains(camel) ? "@" + camel : camel;
+        }
+
+        /// <summary>
+        /// Türkçe ünlü uyumuyla çoğul: son ünlü kalın (a, ı, o, u) → "lar", ince (e, i, ö, ü) → "ler".
+        /// "Birim" → "Birimler", "Marka" → "Markalar". Bileşik isimlerde dil bilgisi tam değildir; gerekirse dbSet verilir.
+        /// </summary>
+        public static string TurkishPlural(string value)
+        {
+            for (var i = value.Length - 1; i >= 0; i--)
+            {
+                var c = value[i];
+                if ("aıouAIOU".Contains(c)) return value + "lar";
+                if ("eiöüEİÖÜ".Contains(c)) return value + "ler";
+            }
+            return value + "ler";
+        }
+
+        private static readonly HashSet<string> CSharpKeywords = new(StringComparer.Ordinal)
+        {
+            "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const", "continue",
+            "decimal", "default", "delegate", "do", "double", "else", "enum", "event", "explicit", "extern", "false", "finally",
+            "fixed", "float", "for", "foreach", "goto", "if", "implicit", "in", "int", "interface", "internal", "is", "lock",
+            "long", "namespace", "new", "null", "object", "operator", "out", "override", "params", "private", "protected",
+            "public", "readonly", "ref", "return", "sbyte", "sealed", "short", "sizeof", "stackalloc", "static", "string",
+            "struct", "switch", "this", "throw", "true", "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort",
+            "using", "virtual", "void", "volatile", "while"
+        };
+
         private static char Lower(char c) => c == 'İ' ? 'i' : char.ToLowerInvariant(c);
 
         private static void AppendUnderscore(StringBuilder sb)

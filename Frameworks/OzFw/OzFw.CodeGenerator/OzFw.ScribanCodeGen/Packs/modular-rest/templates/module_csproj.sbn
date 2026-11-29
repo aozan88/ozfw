@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- {{ m.DisplayNameSummary }}: iç proje (Domain/Application/Infrastructure/Api klasörleri). Diğer modüller yalnızca
+       {{ v.ns }}.Contracts'a referans verebilir. -->
+  <PropertyGroup>
+    <RootNamespace>{{ v.ns }}</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="{{ relroot v.project }}\Frameworks\OzFw\OzFw.Modular\OzFw.Modular\OzFw.Modular.csproj" />
+    <ProjectReference Include="..\{{ v.ns }}.Contracts\{{ v.ns }}.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="$(AssemblyName).Tests" />
+  </ItemGroup>
+
+</Project>

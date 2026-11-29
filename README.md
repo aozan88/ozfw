@@ -103,6 +103,17 @@ dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- -
 `*.g.cs` dosyaları her üretimde yenilenir; tüm sınıflar `partial` olduğundan özel iş kuralları ayrı dosyalara
 yazılır ve korunur. Testler, EF'in beklediği şemanın üretilen SQL ile kolon/tip/kısıt bazında aynı olduğunu doğrular.
 
+**Modüler modül (OzFw.Modular).** Aynı üretici `modular-rest` paketiyle, YAML modülden topolojiden bağımsız bir modül
+üretir: tanım (CRUD), belge (başlık + satır, durum makinesi, `onayla`/`iptal` gibi komutlar, outbox'a olay) ve defter
+(yalnızca ekleme) aggregate'leri; izinler, modüller arası referans doğrulaması, Contracts ve mimari test projesi.
+
+```bash
+dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --model samples/modular/stok.yaml
+dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --model samples/modular/stok.yaml --check   # CI
+```
+
+Çıktı `Projects/backend/USBS/Modules/Stok/`; paketler, YAML yazımı ve kancalar için [docs/codegen.md](docs/codegen.md).
+
 ---
 
 ## Repo yapısı
@@ -116,7 +127,7 @@ Frameworks/OzFw/                Yeniden kullanılabilir framework (NuGet'e çık
   OzFw.EventManagement/           IEventBus + RabbitMQ / Kafka
   OzFw.Logging/                   Serilog, ELK, Graylog
   OzFw.Caching/                   IKonCache + Redis
-  OzFw.CodeGenerator/             Model → SQL DDL + C# katmanları
+  OzFw.CodeGenerator/             Model → şablon paketleri (Packs/classic-usbs, Packs/modular-rest)
   ...                             Notification, FileManagement, Localization, Configuration (iskelet)
 Projects/backend/USBS/          Örnek uygulama
   USBS.Common/                    Ortak domain (entity'ler) ve altyapı
@@ -125,11 +136,15 @@ Projects/backend/USBS/          Örnek uygulama
   USBS.ServiceDefaults/           Ortak kayıtlar: loglama, olay altyapısı, cache, OpenTelemetry
   USBS.Services/<Modül>/          Her modül: .API / .Application / .Data
     Ortak, Sistem                   Elle yazılmış örnekler
-    Ornek                           Modelden üretilmiş örnek
+    Ornek                           Modelden üretilmiş örnek (classic-usbs)
+  Modules/<Modül>/                Modüler modüller: <Kök>.Modules.<M> / .Contracts / .Tests
+    Stok                            samples/modular/stok.yaml modelinden üretilmiş örnek (modular-rest)
   USBS.AppHost/                   Servisleri tek noktadan çalıştırma (yeniden tasarlanacak)
   USBS.Tests/                     Framework, kod üretici ve EF/DDL tutarlılık testleri
 docs/                           Kod üretici belgesi ve model şeması
 samples/codegen/                Aynı modelin JSON / CSV / DBML / Mermaid biçimleri
+samples/modular/                Modüler modül modelleri (YAML)
+.ozfw/manifest.json             Üretilmiş dosyaların özetleri (elle değişiklik tespiti, --check)
 sql/                            Üretilmiş DDL script'leri
 ```
 
@@ -152,7 +167,7 @@ Her modül aynı katman düzenini izler:
 | `OzFwBaseInfrastructure` | ✅ | `GenericRepository<T>` (filtreli listeleme, toplu ekle/güncelle/sil), `ISoftDeletable` ile soft-delete, oluşturan/değiştiren bilgisini dolduran `OzFwDbContext` |
 | `OzFw.ServiceBase` | ✅ | `BaseService<TEntity, TDto>`: tüm CRUD hazır, override ile özelleştirilir; RuleSet'li istek validation'ları |
 | `OzFw.ApiBase` | ✅ | `BaseController`: getById, getAll, create, manyCreate, update, manyUpdate, deleteByFilter, delete; `AddOzFwControllers()` |
-| `OzFw.CodeGenerator` | ✅ | JSON / CSV / DBML / Mermaid → PostgreSQL DDL + C# katmanları |
+| `OzFw.CodeGenerator` | ✅ | YAML / JSON / CSV / DBML / Mermaid → şablon paketleri: `classic-usbs` (PostgreSQL DDL + USBS katmanları), `modular-rest` (OzFw.Modular modülü: tanım/belge/defter); manifest + `--check` |
 | `OzFw.EventManagement` | ✅ | `IEventBus`; RabbitMQ ve Kafka uygulamaları |
 | `OzFw.Logging` | ✅ | Serilog yapılandırması, Elasticsearch (isteğe bağlı), Graylog |
 | `OzFw.Caching` | ✅ | `IKonCache`, Redis uygulaması |

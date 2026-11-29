@@ -1,0 +1,17 @@
+using OzFw.Modular;
+
+namespace {{ v.ns }}.Domain
+{
+    /// <summary>
+    /// {{ e.Name }} için elle yazılan iş kuralları. Bu dosya bir kez oluşturulur, sonra sizindir; üretici dokunmaz.
+{{~ if e.HasCommands ~}}
+    /// Komut kancaları (gövde yazılmazsa derleyici çağrıyı kaldırır):
+{{~ for c in e.Commands ~}}
+    /// <c>partial void {{ c.Name }}Kurallari(ref Result sonuc)</c>, <c>partial void {{ c.Name }}Sonrasi()</c>
+{{~ end ~}}
+{{~ end ~}}
+    /// </summary>
+    internal sealed partial class {{ e.Name }}
+    {
+    }
+}

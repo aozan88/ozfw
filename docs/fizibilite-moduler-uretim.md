@@ -347,6 +347,22 @@ başlığı yapılandırılabilir (`Security:BranchHeader`). ERP'ye özgü `Tica
 `SKIP LOCKED`, `timestamptz` + denetim kolonu adlarını kapsayan tam konvansiyon profili ve `GenericRepository`'nin kaydetmeyi
 bırakması (generator pack'leriyle, Aşama 2), justERP'nin bu pakete geçmesi (takım kararı).
 
+**Aşama 2a uygulandı (`feature/generator-v2`, 29 Kasım 2026):** generator pack sistemine geçti (`Packs/<ad>/pack.yaml`:
+değişkenler, çıktı listesi, `scope`/`kinds`/`when`/`scaffold`, sln hedefi ve paket kuralları). Bugünkü çıktı `classic-usbs`
+paketi oldu — Ornek modülü bayt bayt aynı üretiliyor. Yeni `modular-rest` paketi OzFw.Modular modülü üretir (iç proje +
+Contracts + mimari test projesi; REST + `ApiResponse<T>`, izinler, iş birimi + outbox, code-first). Model genişledi:
+`kind` (tanim/belge/defter), `lines`, `states`, `commands` (from/to/permission/raises), `unique`, `ui`, `route`,
+`permissions`, `dependsOn`, alan `ref` — modüller arası `ref` FK üretmez, `ExternalReferences` ile doğrulanır (E7).
+YAML okuyucu (satır numaralı, bilinmeyen anahtarı reddeden), `.ozfw/manifest.json` (içerik özetiyle elle değişiklik tespiti)
+ve `--check` (CI, çıkış kodu 3). OzFw.Modular'a `IModuleDatabaseProvider` (host düzeyinde sağlayıcı; testlerde InMemory),
+ilişkisel olmayan sağlayıcıda migration atlama ve `IExternalReferenceValidator` eklendi. Örnek: `samples/modular/stok.yaml`
+→ `Projects/backend/USBS/Modules/Stok` (4 aggregate: 2 tanım, 1 belge, 1 defter; ~1.500 satır üretilmiş kod) ve elle yazılmış
+7 uçtan uca test (TestServer + InMemory: CRUD, tekillik, ref doğrulaması, durum makinesi, outbox → tüketici, izinler, OpenAPI).
+GenericRepository'nin kaydetmeyi bırakması (E4) classic-usbs'de değişmedi; modular-rest repository kullanmaz, DbContext iş
+birimidir. **Aşama 2'nin kalanı (2b):** numara serisi, defter projeksiyonları ve ters kayıt, `events.consumes` tüketici
+iskeleti, Contracts `queries`, `xmin` eşzamanlılık, migration alma (design-time factory), `ApplyQuery` filtre ucu, tam
+konvansiyon profili (`timestamptz`, denetim kolonu adları).
+
 Toplam ~13-19 hafta. **Asgari değerli dilim** (aşama 0-2 + 6, frontend'siz, monolit-only): ~7-10 hafta; justERP'de
 kalan tanım tablolarını ve belge iskeletlerini üretmeye yeter.
 

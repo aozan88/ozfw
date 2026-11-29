@@ -15,26 +15,33 @@ namespace OzFw.ScribanCodeGen.Cli
         public const int ModelError = 1;
         public const int UsageError = 2;
 
+        /// <summary>--check: üretilmiş dosyalar modelle uyuşmuyor ya da elle değiştirilmiş.</summary>
+        public const int Drift = 3;
+
         private static readonly string[] Targets = { "sql", "code" };
 
         private const string Usage = """
             Kullanım:
-              OzFw.ScribanCodeGen --model <dosya> [--root <klasör>] [--only sql,code] [--dry-run] [--force]
-                                  [--module <Ad>] [--schema <şema>] [--namespace <Kök>] [--api-port <port>]
-                                  [--no-sln] [--export-model <dosya.json>]
+              OzFw.ScribanCodeGen --model <dosya> [--root <klasör>] [--pack <ad|klasör>] [--only sql,code]
+                                  [--dry-run | --check] [--force] [--module <Ad>] [--schema <şema>]
+                                  [--namespace <Kök>] [--api-port <port>] [--no-sln] [--export-model <dosya.json>]
 
-              --model         Model dosyası: .json (ara model), .csv, .dbml (dbdiagram.io), .mmd/.mermaid (erDiagram)
-              --root          Repo kökü (varsayılan: geçerli klasör). SQL: <root>/sql/<modul>/,
-                              C#: <root>/Projects/backend/<NamespaceRoot>/... (Ortak/Sistem ile aynı düzen)
-              --only          Üretilecek hedefler, virgülle: sql, code. Varsayılan: hepsi
+              --model         Model dosyası: .yaml/.yml (modül modeli), .json (ara model), .csv, .dbml (dbdiagram.io),
+                              .mmd/.mermaid (erDiagram)
+              --root          Repo kökü (varsayılan: geçerli klasör). Yollar paketten gelir (classic-usbs:
+                              <root>/Projects/backend/<NamespaceRoot>/..., modular-rest: .../Modules/<Modül>/...)
+              --pack          Şablon paketi: classic-usbs (varsayılan), modular-rest ya da pack.yaml içeren klasör.
+                              Modeldeki 'pack' değerini geçersiz kılar
+              --only          Üretilecek hedefler, virgülle: sql, code. Varsayılan: paketin desteklediklerinin hepsi
               --dry-run       Dosya yazmaz; nelerin yazılacağını listeler
-              --force         auto-generated başlığı olmayan .g.cs/.sql dosyalarının da üzerine yazar
-              --api-port      Yeni modülün HTTPS portu (HTTP = port+1). Varsayılan: 24300
+              --check         Dosya yazmaz; üretim güncel değilse ya da üretilmiş dosya elle değiştirilmişse 3 ile çıkar (CI)
+              --force         Elle değiştirilmiş (manifest/başlık uyuşmayan) üretim dosyalarının da üzerine yazar
+              --api-port      Yeni modülün HTTPS portu (HTTP = port+1). Varsayılan: 24300 (classic-usbs)
               --no-sln        Yeni oluşturulan projeleri sln'e eklemez
               --module/--schema/--namespace  Model dosyasındaki değerleri geçersiz kılar
               --export-model  Normalize edilmiş modeli JSON olarak yazar (diyagram/CSV → ara model dönüşümü)
 
-            Model şeması: docs/codegen-model.schema.json
+            Üretilen dosyaların özetleri <root>/.ozfw/manifest.json'da tutulur. Model: docs/codegen.md
             """;
 
         public static int Run(string[] args, TextWriter? output = null, TextWriter? error = null)
@@ -62,6 +69,7 @@ namespace OzFw.ScribanCodeGen.Cli
                 return options.ContainsKey("help") ? Ok : UsageError;
             }
 
+            var onlyGiven = options.ContainsKey("only");
             var only = (options.GetValueOrDefault("only") ?? string.Join(",", Targets))
                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(t => t.ToLowerInvariant()).ToList();
@@ -79,24 +87,33 @@ namespace OzFw.ScribanCodeGen.Cli
             }
 
             CodeGenModel model;
+            PackDefinition pack;
             try
             {
-                model = ModelReaders.Load(modelPath, options.GetValueOrDefault("module"), options.GetValueOrDefault("schema"), options.GetValueOrDefault("namespace"));
+                model = ModelReaders.Load(modelPath, options.GetValueOrDefault("module"), options.GetValueOrDefault("schema"),
+                    options.GetValueOrDefault("namespace"), options.GetValueOrDefault("pack"));
+                pack = PackCatalog.Load(model.Pack);
             }
-            catch (ModelReadException ex)
-            {
-                error.WriteLine($"{Path.GetFileName(modelPath)}: {ex.Message}");
-                return ModelError;
-            }
-            catch (ModelValidationException ex)
+            catch (Exception ex) when (ex is ModelReadException or ModelValidationException)
             {
                 error.WriteLine($"{Path.GetFileName(modelPath)}: {ex.Message}");
                 return ModelError;
             }
 
-            var dryRun = options.ContainsKey("dry-run");
+            if (only.Contains("sql") && !pack.Sql)
+            {
+                if (onlyGiven)
+                {
+                    error.WriteLine($"'{pack.Name}' paketi SQL DDL hedefini desteklemiyor (code-first; şema EF migration'larıyla yönetilir).");
+                    return UsageError;
+                }
+                only.Remove("sql");
+            }
+
+            var check = options.ContainsKey("check");
+            var dryRun = check || options.ContainsKey("dry-run");
             var root = Path.GetFullPath(options.GetValueOrDefault("root") ?? Directory.GetCurrentDirectory());
-            output.WriteLine($"Model: {model.Module} ({model.Entities.Count} entity, şema '{model.DbSchema}') ← {Path.GetFileName(modelPath)}");
+            output.WriteLine($"Model: {model.Module} ({model.Entities.Count} aggregate, şema '{model.DbSchema}', paket {pack.Name}) ← {Path.GetFileName(modelPath)}");
 
             var force = options.ContainsKey("force");
             var apiPort = CSharpLayerGenerator.DefaultApiPort;
@@ -112,7 +129,7 @@ namespace OzFw.ScribanCodeGen.Cli
                 if (only.Contains("sql"))
                     files.AddRange(PostgresDdlGenerator.Generate(model));
                 if (only.Contains("code"))
-                    files.AddRange(CSharpLayerGenerator.Generate(model, apiPort));
+                    files.AddRange(CSharpLayerGenerator.Generate(pack, model, apiPort));
             }
             catch (ModelValidationException ex)
             {
@@ -123,58 +140,124 @@ namespace OzFw.ScribanCodeGen.Cli
             if (options.TryGetValue("export-model", out var exportPath) && !string.IsNullOrWhiteSpace(exportPath))
                 files.Add(new GeneratedFile(Path.GetRelativePath(root, Path.GetFullPath(exportPath)), JsonModelReader.Write(model) + "\n"));
 
+            GenerationManifest manifest;
+            try
+            {
+                manifest = GenerationManifest.Load(root);
+            }
+            catch (InvalidOperationException ex)
+            {
+                error.WriteLine(ex.Message);
+                return UsageError;
+            }
+
+            var moduleKey = GenerationManifest.Key(model.NamespaceRoot!, model.Module);
+            var hashes = manifest.For(moduleKey);
+            var previous = new Dictionary<string, string>(hashes, StringComparer.Ordinal);
             var createdProjects = new List<string>();
             var skipped = 0;
+            var drift = 0;
+
             foreach (var file in files)
             {
+                var key = file.RelativePath.Replace('\\', '/');
                 var fullPath = Path.Combine(root, file.RelativePath);
                 var existing = File.Exists(fullPath) ? File.ReadAllText(fullPath) : null;
+                var newHash = GenerationManifest.Hash(file.Content);
 
                 string status;
                 if (existing == null)
+                {
                     status = "yeni";
+                    if (!file.Scaffold) drift++;
+                }
                 else if (file.Scaffold)
                     status = "korundu";
                 // git autocrlf checkout'ta satır sonlarını CRLF yapabilir; yalnızca içerik farkı sayılır
                 else if (existing.Replace("\r\n", "\n") == file.Content.Replace("\r\n", "\n"))
                     status = "değişmedi";
-                else if (!force && !IsGenerated(existing))
+                else if (!force && HandEdited(existing, previous.GetValueOrDefault(key)) is { } reason)
                 {
-                    status = "atlandı: auto-generated başlığı yok, elle düzenlenmiş olabilir (--force ile üzerine yazılır)";
+                    status = $"atlandı: {reason} (--force ile üzerine yazılır)";
                     skipped++;
+                    drift++;
                 }
                 else
+                {
                     status = dryRun ? "güncellenecek" : "güncellendi";
+                    drift++;
+                }
 
                 if (!dryRun && (status == "yeni" || status == "güncellendi"))
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
                     File.WriteAllText(fullPath, file.Content, new UTF8Encoding(false));
                 }
+                if (!file.Scaffold && !status.StartsWith("atlandı", StringComparison.Ordinal))
+                    hashes[key] = newHash;
                 if (status == "yeni" && file.Scaffold && file.RelativePath.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
                     createdProjects.Add(fullPath);
 
-                output.WriteLine($"  [{status}] {file.RelativePath.Replace('\\', '/')}");
+                output.WriteLine($"  [{status}] {key}");
             }
 
-            if (createdProjects.Count > 0)
+            // Önceki üretimde olup artık üretilmeyen dosyalar (model/paket değişti): silinmez, bildirilir
+            var generated = new HashSet<string>(files.Select(f => f.RelativePath.Replace('\\', '/')), StringComparer.Ordinal);
+            foreach (var orphan in previous.Keys.Where(k => !generated.Contains(k)).ToList())
             {
-                var paths = ModulePaths.For(model.NamespaceRoot!, model.Module);
-                var sln = Path.Combine(root, paths.Solution);
-                if (options.ContainsKey("no-sln") || !File.Exists(sln))
-                    output.WriteLine($"Yeni projeler sln'e eklenmedi. Elle: dotnet sln \"{paths.Solution}\" add --solution-folder {paths.SolutionFolder} <csproj>");
-                else if (dryRun)
-                    output.WriteLine($"  [sln'e eklenecek] {createdProjects.Count} proje → {paths.Solution} ({paths.SolutionFolder})");
-                else
-                    AddToSolution(sln, paths.SolutionFolder, createdProjects, output, error);
+                if (File.Exists(Path.Combine(root, orphan)))
+                {
+                    output.WriteLine($"  [artık üretilmiyor] {orphan} (gerekmiyorsa silin)");
+                    drift++;
+                }
+                hashes.Remove(orphan);
             }
+
+            if (createdProjects.Count > 0 && CSharpLayerGenerator.SolutionTarget(pack, model) is { } target)
+            {
+                var (solution, folder) = target;
+                var sln = Path.Combine(root, solution);
+                if (options.ContainsKey("no-sln") || !File.Exists(sln))
+                    output.WriteLine($"Yeni projeler sln'e eklenmedi. Elle: dotnet sln \"{solution}\" add --solution-folder {folder} <csproj>");
+                else if (dryRun)
+                    output.WriteLine($"  [sln'e eklenecek] {createdProjects.Count} proje → {solution} ({folder})");
+                else
+                    AddToSolution(sln, folder, createdProjects, output, error);
+            }
+
+            if (!dryRun && (!SameHashes(previous, hashes) || !File.Exists(Path.Combine(root, GenerationManifest.RelativePath))))
+                manifest.Save(root);
 
             if (skipped > 0)
                 error.WriteLine($"Uyarı: {skipped} dosya atlandı (yukarıdaki 'atlandı' satırları).");
+            if (check)
+            {
+                if (drift > 0)
+                {
+                    error.WriteLine($"Sapma: {drift} dosya modelle uyuşmuyor. 'ozfw gen' (bu komut, --check olmadan) çalıştırın; elle değiştirilen .g dosyalarını geri alın.");
+                    return Drift;
+                }
+                output.WriteLine("Check: üretilmiş dosyalar modelle uyumlu.");
+                return Ok;
+            }
             if (dryRun)
                 output.WriteLine("Dry-run: hiçbir dosya yazılmadı.");
             return Ok;
         }
+
+        /// <summary>
+        /// Mevcut üretim dosyası elle değiştirilmiş mi: manifest kaydı varsa özet karşılaştırılır (kesin), yoksa
+        /// auto-generated başlığına bakılır. Değiştirilmemişse null.
+        /// </summary>
+        private static string? HandEdited(string existing, string? manifestHash)
+        {
+            if (manifestHash != null)
+                return GenerationManifest.Hash(existing) == manifestHash ? null : "son üretimden sonra elle değiştirilmiş (manifest)";
+            return IsGenerated(existing) ? null : "auto-generated başlığı yok, elle düzenlenmiş olabilir";
+        }
+
+        private static bool SameHashes(Dictionary<string, string> a, SortedDictionary<string, string> b) =>
+            a.Count == b.Count && a.All(kv => b.TryGetValue(kv.Key, out var v) && v == kv.Value);
 
         /// <summary>Dosyanın ilk satırlarında auto-generated işareti var mı (generator'ın ürettiği ve elle dokunulmamış dosya).</summary>
         private static bool IsGenerated(string content) =>
@@ -201,8 +284,8 @@ namespace OzFw.ScribanCodeGen.Cli
 
         private static Dictionary<string, string?> ParseArgs(string[] args)
         {
-            var flags = new HashSet<string> { "dry-run", "help", "force", "no-sln" };
-            var valued = new HashSet<string> { "model", "root", "only", "module", "schema", "namespace", "export-model", "api-port" };
+            var flags = new HashSet<string> { "dry-run", "check", "help", "force", "no-sln" };
+            var valued = new HashSet<string> { "model", "root", "only", "module", "schema", "namespace", "export-model", "api-port", "pack" };
             var result = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
 
             for (var i = 0; i < args.Length; i++)

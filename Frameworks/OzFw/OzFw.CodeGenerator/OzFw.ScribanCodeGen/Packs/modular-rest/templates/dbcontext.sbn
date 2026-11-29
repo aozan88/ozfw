@@ -1,0 +1,30 @@
+using Microsoft.EntityFrameworkCore;
+using OzFw.Modular.Persistence;
+using {{ v.ns }}.Domain;
+using {{ v.ns }}.Infrastructure.Configurations;
+
+namespace {{ v.ns }}.Infrastructure
+{
+    /// <summary>{{ m.Name }} modülünün DbContext'i ve iş birimi (outbox aynı transaction'da). Yalnızca bu modül erişir.</summary>
+    internal sealed partial class {{ m.DbContextClass }}(DbContextOptions<{{ m.DbContextClass }}> options) : ModuleDbContext(options)
+    {
+        public const string SchemaName = "{{ m.DbSchema }}";
+
+        public override string Schema => SchemaName;
+
+{{~ for x in m.AllEntities ~}}
+        public DbSet<{{ x.Name }}> {{ x.DbSetName }} => Set<{{ x.Name }}>();
+
+{{~ end ~}}
+        protected override void ConfigureModule(ModelBuilder modelBuilder)
+        {
+{{~ for x in m.AllEntities ~}}
+            modelBuilder.ApplyConfiguration(new {{ x.Name }}Configuration());
+{{~ end ~}}
+            ConfigureModulePartial(modelBuilder);
+        }
+
+        /// <summary>Ek eşlemeler için ayrı bir partial dosyada uygulayın.</summary>
+        partial void ConfigureModulePartial(ModelBuilder modelBuilder);
+    }
+}

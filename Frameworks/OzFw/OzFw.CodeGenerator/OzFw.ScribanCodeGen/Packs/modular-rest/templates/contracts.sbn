@@ -1,0 +1,20 @@
+using OzFw.Modular;
+
+namespace {{ v.ns }}.Contracts
+{
+{{~ for x in m.StatefulEntities ~}}
+    /// <summary>{{ x.Name }} durumları. İlk değer başlangıç durumudur.</summary>
+    public enum {{ x.StateEnum }}
+    {
+{{~ for s in x.States ~}}
+        {{ s }},
+{{~ end ~}}
+    }
+
+{{~ end ~}}
+{{~ for ev in m.Events ~}}
+    /// <summary>{{ if ev.Description }}{{ ev.Description }}{{ else }}{{ ev.Aggregate }} için '{{ ev.Command }}' komutu tamamlandı.{{ end }} Outbox üzerinden en az bir kez teslim edilir.</summary>
+    public sealed partial record {{ ev.Name }}(Guid {{ ev.IdName }}) : IntegrationEvent;
+
+{{~ end ~}}
+}

@@ -6,10 +6,9 @@ using Scriban.Runtime;
 namespace OzFw.ScribanCodeGen.Code
 {
     /// <summary>
-    /// Normalize edilmiş modelden C# katmanlarını Templates/Layers/*.sbn şablonlarıyla üretir.
-    /// *.g.cs dosyaları her çalıştırmada yeniden üretilir; Scaffold=true dosyalar (csproj, Program.cs,
-    /// DbContext, servis constructor'ı ...) yalnızca yoksa oluşturulur ve sonra geliştiriciye aittir.
-    /// Klasör/namespace düzeni mevcut Ortak/Sistem modülleriyle aynıdır.
+    /// Normalize edilmiş modelden, seçilen paketin (Packs/&lt;ad&gt;/pack.yaml) çıktı listesine göre kod üretir.
+    /// Scaffold=false dosyalar her çalıştırmada yeniden üretilir (başlarında auto-generated başlığı olur); Scaffold=true
+    /// dosyalar (csproj, Program.cs, DbContext gövdesi ...) yalnızca yoksa oluşturulur ve sonra geliştiriciye aittir.
     /// </summary>
     public static class CSharpLayerGenerator
     {
@@ -28,10 +27,14 @@ namespace OzFw.ScribanCodeGen.Code
             "// </auto-generated>\n" +
             "#nullable enable\n\n";
 
-        public static IReadOnlyList<GeneratedFile> Generate(CodeGenModel model, int apiPort = DefaultApiPort, string? templatesDir = null)
+        /// <summary>classic-usbs paketiyle üretir (geriye uyum).</summary>
+        public static IReadOnlyList<GeneratedFile> Generate(CodeGenModel model, int apiPort = DefaultApiPort) =>
+            Generate(PackCatalog.Load(model.Pack ?? PackCatalog.DefaultPack), model, apiPort);
+
+        public static IReadOnlyList<GeneratedFile> Generate(PackDefinition pack, CodeGenModel model, int apiPort = DefaultApiPort)
         {
             var unsupported = model.Entities
-                .SelectMany(e => e.Fields.Where(f => f.Type == TypeMap.Geometry).Select(f => $"{e.Name}.{f.Name}"))
+                .SelectMany(e => e.Fields.Concat(e.Lines?.Fields ?? new()).Where(f => f.Type == TypeMap.Geometry).Select(f => $"{e.Name}.{f.Name}"))
                 .ToList();
             if (unsupported.Count > 0)
                 throw new ModelValidationException(unsupported
@@ -39,45 +42,27 @@ namespace OzFw.ScribanCodeGen.Code
                     .ToList());
 
             var m = ModuleView.From(model, apiPort);
-            var templates = new TemplateSet(templatesDir ?? Path.Combine(AppContext.BaseDirectory, "Templates", "Layers"));
+            var renderer = new PackRenderer(pack, m);
             var files = new List<GeneratedFile>();
 
-            void Gen(string template, string path, EntityView? e = null) =>
-                files.Add(new GeneratedFile(path, GeneratedHeader + templates.Render(template, m, e)));
-            void Scaffold(string template, string path, EntityView? e = null) =>
-                files.Add(new GeneratedFile(path, templates.Render(template, m, e), Scaffold: true));
-
-            var p = m.Paths;
-            foreach (var e in m.Entities)
+            foreach (var output in pack.Outputs)
             {
-                Gen("entity", $"{p.Domain}/{m.Name}Entities/{e.Name}.g.cs", e);
-                Gen("dto", $"{p.Dtos}/{m.Name}Dtos/{e.Name}Dto.g.cs", e);
-                Gen("irepository", $"{p.Application}/Contract/I{e.Name}Repository.g.cs", e);
-                Gen("iservice", $"{p.Application}/Business/I{e.Name}Servis.g.cs", e);
-                Gen("service", $"{p.Application}/Business/{e.Name}Servis.g.cs", e);
-                Scaffold("service_stub", $"{p.Application}/Business/{e.Name}Servis.cs", e);
-                Gen("validation", $"{p.Application}/Validations/{e.Name}DtoValidation.g.cs", e);
-                Gen("entity_config", $"{p.Data}/Persistence/Configurations/{e.Name}Configuration.g.cs", e);
-                Gen("repository", $"{p.Data}/Repositories/{e.Name}Repository.g.cs", e);
-                Gen("controller", $"{p.Api}/Controllers/{e.Name}Controller.g.cs", e);
+                var targets = output.Scope == "entity"
+                    ? m.Entities.Where(e => output.Kinds == null || output.Kinds.Contains(e.Kind)).ToList()
+                    : new List<EntityView?> { null }!;
+
+                foreach (var e in targets)
+                {
+                    if (output.When != null && !renderer.Condition(output.When, e))
+                        continue;
+
+                    var path = renderer.Inline(output.Path, e).Trim();
+                    var content = renderer.Render(output.Template, e);
+                    files.Add(output.Scaffold
+                        ? new GeneratedFile(path, content, Scaffold: true)
+                        : new GeneratedFile(path, (path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) ? GeneratedHeader : "") + content));
+                }
             }
-
-            Gen("base_columns", $"{p.Data}/Persistence/Configurations/BaseEntityColumns.g.cs");
-            Gen("dbcontext_g", $"{p.Data}/Persistence/{m.Name}DbContext.g.cs");
-            Gen("data_registration", $"{p.Data}/Registration/{m.Name}DataRegistration.g.cs");
-            Gen("app_registration", $"{p.Application}/Registration/{m.Name}ApplicationRegistration.g.cs");
-            Gen("generated_mappings", $"{p.Application}/Mappings/GeneratedMappings.g.cs");
-
-            Scaffold("dbcontext_stub", $"{p.Data}/Persistence/{m.Name}DbContext.cs");
-            Scaffold("mapster_stub", $"{p.Application}/Mappings/MapsterConfig.cs");
-            Scaffold("application_csproj", $"{p.Application}/{m.ProjectPrefix}.Application.csproj");
-            Scaffold("data_csproj", $"{p.Data}/{m.ProjectPrefix}.Data.csproj");
-            Scaffold("api_csproj", $"{p.Api}/{m.ProjectPrefix}.API.csproj");
-            Scaffold("api_project_stub", $"{p.Api}/Extensions/{m.Name}ApiProject.cs");
-            Scaffold("program_stub", $"{p.Api}/Program.cs");
-            Scaffold("launchsettings", $"{p.Api}/Properties/launchSettings.json");
-            Scaffold("appsettings", $"{p.Api}/appsettings.json");
-            Scaffold("appsettings_dev", $"{p.Api}/appsettings.Development.json");
 
             return files;
         }
@@ -86,56 +71,94 @@ namespace OzFw.ScribanCodeGen.Code
         public static IEnumerable<string> ProjectFiles(IEnumerable<GeneratedFile> files) =>
             files.Where(f => f.Scaffold && f.RelativePath.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)).Select(f => f.RelativePath);
 
-        private sealed class TemplateSet
+        /// <summary>Paketin sln yolu ve klasörü (yoksa null).</summary>
+        public static (string Solution, string Folder)? SolutionTarget(PackDefinition pack, CodeGenModel model)
         {
-            private readonly string _dir;
+            if (string.IsNullOrWhiteSpace(pack.Solution))
+                return null;
+            var renderer = new PackRenderer(pack, ModuleView.From(model, DefaultApiPort));
+            return (renderer.Inline(pack.Solution, null).Trim(), renderer.Inline(pack.SolutionFolder ?? "", null).Trim());
+        }
+
+        private sealed class PackRenderer
+        {
+            private readonly PackDefinition _pack;
+            private readonly ModuleView _module;
             private readonly Dictionary<string, Template> _cache = new();
+            private readonly ScriptObject _variables = new();
 
-            public TemplateSet(string dir) => _dir = dir;
+            public PackRenderer(PackDefinition pack, ModuleView module)
+            {
+                _pack = pack;
+                _module = module;
+                foreach (var (name, expression) in pack.Variables)
+                    _variables[name] = Inline(expression, null).Trim();
+            }
 
-            public string Render(string name, ModuleView module, EntityView? entity)
+            public string Render(string name, EntityView? entity)
             {
                 if (!_cache.TryGetValue(name, out var template))
                 {
-                    var path = Path.Combine(_dir, name + ".sbn");
+                    var path = Path.Combine(_pack.Directory, "templates", name + ".sbn");
                     if (!File.Exists(path))
                         throw new FileNotFoundException($"Şablon bulunamadı: {path}");
-                    template = Template.Parse(File.ReadAllText(path), path);
-                    if (template.HasErrors)
-                        throw new InvalidOperationException($"Şablon hatalı ({name}): {string.Join("; ", template.Messages)}");
+                    template = Parse(File.ReadAllText(path), path);
                     _cache[name] = template;
                 }
 
-                var globals = new ScriptObject();
-                globals.Import(new { m = module, e = entity }, renamer: member => member.Name);
-                var context = new TemplateContext { MemberRenamer = member => member.Name, StrictVariables = true };
-                context.PushGlobal(globals);
-                var text = template.Render(context);
-                return NormalizeWhitespace(text);
+                return NormalizeWhitespace(template.Render(Context(entity)));
             }
 
-            /// <summary>Şablon kontrol satırlarından kalan boşlukları temizler; satır sonu LF, sonda tek satır sonu.</summary>
-            private static string NormalizeWhitespace(string text)
+            public string Inline(string text, EntityView? entity) => Parse(text, "pack.yaml").Render(Context(entity));
+
+            public bool Condition(string expression, EntityView? entity) =>
+                Parse($"{{{{ if {expression} }}}}1{{{{ end }}}}", "pack.yaml when").Render(Context(entity)) == "1";
+
+            private static Template Parse(string text, string source)
             {
-                var lines = text.Replace("\r\n", "\n").Split('\n').Select(l => l.TrimEnd()).ToList();
-                var result = new List<string>();
-                for (var i = 0; i < lines.Count; i++)
-                {
-                    var line = lines[i];
-                    if (line.Length == 0)
-                    {
-                        // Ardışık boş satır, '{' sonrası ve '}' öncesi boş satır atılır
-                        var prev = result.Count > 0 ? result[^1].TrimStart() : "";
-                        var next = lines.Skip(i + 1).FirstOrDefault(l => l.Length > 0)?.TrimStart() ?? "";
-                        if (prev.Length == 0 || prev.EndsWith('{') || next.StartsWith('}'))
-                            continue;
-                    }
-                    result.Add(line);
-                }
-                while (result.Count > 0 && result[^1].Length == 0) result.RemoveAt(result.Count - 1);
-                while (result.Count > 0 && result[0].Length == 0) result.RemoveAt(0);
-                return string.Join("\n", result) + "\n";
+                var template = Template.Parse(text, source);
+                if (template.HasErrors)
+                    throw new InvalidOperationException($"Şablon hatalı ({source}): {string.Join("; ", template.Messages)}");
+                return template;
             }
+
+            private TemplateContext Context(EntityView? entity)
+            {
+                var globals = new ScriptObject();
+                globals.Import(new { m = _module, e = entity }, renamer: member => member.Name);
+                globals["v"] = _variables;
+                globals.Import("relroot", new Func<string, string>(RelativeRoot));
+                var context = new TemplateContext { MemberRenamer = member => member.Name, StrictVariables = true };
+                context.PushGlobal(globals);
+                return context;
+            }
+
+            /// <summary>Repo köküne göreli klasörden köke giden yol: "a/b/c" → "..\..\..".</summary>
+            private static string RelativeRoot(string dir) =>
+                string.Join("\\", dir.Split('/', '\\', StringSplitOptions.RemoveEmptyEntries).Select(_ => ".."));
+        }
+
+        /// <summary>Şablon kontrol satırlarından kalan boşlukları temizler; satır sonu LF, sonda tek satır sonu.</summary>
+        private static string NormalizeWhitespace(string text)
+        {
+            var lines = text.Replace("\r\n", "\n").Split('\n').Select(l => l.TrimEnd()).ToList();
+            var result = new List<string>();
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var line = lines[i];
+                if (line.Length == 0)
+                {
+                    // Ardışık boş satır, '{' sonrası ve '}' öncesi boş satır atılır
+                    var prev = result.Count > 0 ? result[^1].TrimStart() : "";
+                    var next = lines.Skip(i + 1).FirstOrDefault(l => l.Length > 0)?.TrimStart() ?? "";
+                    if (prev.Length == 0 || prev.EndsWith('{') || next.StartsWith('}'))
+                        continue;
+                }
+                result.Add(line);
+            }
+            while (result.Count > 0 && result[^1].Length == 0) result.RemoveAt(result.Count - 1);
+            while (result.Count > 0 && result[0].Length == 0) result.RemoveAt(0);
+            return string.Join("\n", result) + "\n";
         }
     }
 }

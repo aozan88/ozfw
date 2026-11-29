@@ -1,0 +1,80 @@
+# Örnek modül modeli (modular-rest). Üretim:
+#   dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --model samples/modular/stok.yaml
+# Çıktı: Projects/backend/USBS/Modules/Stok/ (USBS.Modules.Stok, .Contracts, .Tests)
+module: Stok
+displayName: Stok Yönetimi
+namespace: USBS
+pack: modular-rest
+dependsOn: [Organizasyon]
+
+permissions:
+  - tanim.okuma: Stok tanımlarını görüntüle
+  - tanim.yazma: Stok tanımlarını düzenle
+  - fis.okuma: Malzeme fişlerini ve hareketleri görüntüle
+  - fis.yazma: Malzeme fişi düzenle
+  - fis.onay: Malzeme fişi onayla / iptal et
+
+aggregates:
+  - name: Birim
+    description: Ölçü birimi (ADET, KG, M...)
+    permissions: { read: tanim.okuma, write: tanim.yazma }
+    fields:
+      kod: string(20)!
+      ad: string(100)!
+      aktif: bool!
+    unique: [kod]
+    ui: { display: ad, list: [kod, ad, aktif] }
+
+  - name: StokKarti
+    description: Stok kartı
+    permissions: { read: tanim.okuma, write: tanim.yazma }
+    fields:
+      kod: string(30)!
+      ad: string(200)!
+      birimId: ref(Birim)!
+      kdvOrani: decimal(5,2)!
+      aciklama: string(500)
+    unique: [kod]
+    ui: { display: ad, list: [kod, ad] }
+
+  - name: MalzemeFisi
+    kind: belge
+    route: malzeme-fisleri
+    description: Depo içi malzeme hareket belgesi
+    permissions: { read: fis.okuma, write: fis.yazma }
+    fields:
+      tarih: date!
+      depoId: ref(Organizasyon.Depo)!
+      aciklama: string(500)
+    lines:
+      name: MalzemeFisiSatiri
+      fields:
+        stokKartiId: ref(StokKarti)!
+        miktar: decimal(18,4)!
+        birimId: ref(Birim)!
+    states: [Taslak, Onayli, Iptal]
+    commands:
+      - onayla:
+          from: Taslak
+          to: Onayli
+          permission: fis.onay
+          raises: MalzemeFisiOnaylandi
+          description: Fişi onaylar; stok hareketleri bu olayla yazılır.
+      - iptal:
+          from: [Taslak, Onayli]
+          to: Iptal
+          permission: fis.onay
+          raises: MalzemeFisiIptalEdildi
+
+  - name: StokHareket
+    kind: defter
+    route: hareketler
+    description: Stok hareketi (giriş +, çıkış -)
+    permissions: { read: fis.okuma, write: fis.yazma }
+    fields:
+      tarih: date!
+      stokKartiId: ref(StokKarti)!
+      depoId: ref(Organizasyon.Depo)!
+      miktar: decimal(18,4)!
+      kaynakBelgeId: Guid
+      aciklama: string(200)

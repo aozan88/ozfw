@@ -1,0 +1,38 @@
+using FluentValidation;
+
+namespace {{ v.ns }}.Application
+{
+    /// <summary>Modeldeki zorunluluk/uzunluk/hassasiyet kuralları. Ek kurallar KurallariEkle() ile (ayrı partial dosyada).</summary>
+    internal sealed partial class {{ e.Name }}KaydetValidator : AbstractValidator<{{ e.Name }}Kaydet>
+    {
+        public {{ e.Name }}KaydetValidator()
+        {
+{{~ for f in e.ValidatedFields ~}}
+            RuleFor(x => x.{{ f.Name }}){{ f.ValidatorRules }};
+{{~ end ~}}
+{{~ if e.HasLines ~}}
+            RuleFor(x => x.Satirlar).NotEmpty().WithMessage("En az bir satır girilmeli.");
+            RuleForEach(x => x.Satirlar).SetValidator(new {{ e.Lines.Name }}KaydetValidator());
+{{~ end ~}}
+            KurallariEkle();
+        }
+
+        partial void KurallariEkle();
+    }
+{{~ if e.HasLines ~}}
+{{~ l = e.Lines ~}}
+
+    internal sealed partial class {{ l.Name }}KaydetValidator : AbstractValidator<{{ l.Name }}Kaydet>
+    {
+        public {{ l.Name }}KaydetValidator()
+        {
+{{~ for f in l.ValidatedFields ~}}
+            RuleFor(x => x.{{ f.Name }}){{ f.ValidatorRules }};
+{{~ end ~}}
+            KurallariEkle();
+        }
+
+        partial void KurallariEkle();
+    }
+{{~ end ~}}
+}

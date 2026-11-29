@@ -1,0 +1,186 @@
+using System.Linq.Expressions;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using OzFw.Modular;
+{{~ if e.NeedsExternalReferences ~}}
+using OzFw.Modular.Modules;
+{{~ end ~}}
+using OzFw.Modular.Validation;
+{{~ if e.HasStates || e.HasCommands ~}}
+using {{ v.ns }}.Contracts;
+{{~ end ~}}
+using {{ v.ns }}.Domain;
+using {{ v.ns }}.Infrastructure;
+
+namespace {{ v.ns }}.Application
+{
+    /// <summary>
+    /// {{ e.Name }} uygulama servisi: doğrulama, tekillik ve referans kontrolü, kalıcılık{{ if e.HasCommands }}, komutlar ve olay yayını (outbox){{ end }}.
+    /// Senkron ek kurallar KaydetKurallari ile {{ e.Name }}Servisi.cs içinde eklenir.
+    /// </summary>
+    internal sealed partial class {{ e.Name }}Servisi({{ m.DbContextClass }} db, IValidator<{{ e.Name }}Kaydet> validator{{ if e.NeedsExternalReferences }}, ExternalReferences referanslar{{ end }})
+    {
+        private static readonly Expression<Func<{{ e.Name }}, {{ e.Name }}Dto>> Projeksiyon = x =>
+            new {{ e.Name }}Dto({{ e.DtoArgsX }}{{ if e.HasStates }}, x.Durum{{ end }}{{ if e.HasLines }}, x.Satirlar.OrderBy(s => s.Sira).Select(s => new {{ e.Lines.Name }}Dto(s.Id, s.Sira, {{ e.Lines.ArgsS }})).ToList(){{ end }});
+
+        private static readonly Func<{{ e.Name }}, {{ e.Name }}Dto> Donustur = Projeksiyon.Compile();
+{{~ if e.HasLines ~}}
+
+        private static readonly Expression<Func<{{ e.Name }}, {{ e.Name }}ListeDto>> ListeProjeksiyonu = x =>
+            new {{ e.Name }}ListeDto({{ e.DtoArgsX }}{{ if e.HasStates }}, x.Durum{{ end }});
+{{~ end ~}}
+
+        public async Task<PagedResult<{{ e.ListDto }}>> ListeleAsync(PageRequest istek, CancellationToken ct)
+        {
+            var sorgu = db.{{ e.DbSetName }}.AsNoTracking();
+            var toplam = await sorgu.CountAsync(ct);
+            var kayitlar = await Sirala(sorgu, istek).Skip(istek.Skip).Take(istek.SafePageSize).Select({{ if e.HasLines }}ListeProjeksiyonu{{ else }}Projeksiyon{{ end }}).ToListAsync(ct);
+            return new PagedResult<{{ e.ListDto }}>(kayitlar, toplam, istek.SafePage, istek.SafePageSize);
+        }
+
+        public async Task<Result<{{ e.Name }}Dto>> GetirAsync(Guid id, CancellationToken ct)
+        {
+            var dto = await db.{{ e.DbSetName }}.AsNoTracking().Where(x => x.Id == id).Select(Projeksiyon).FirstOrDefaultAsync(ct);
+            if (dto is null)
+                return Bulunamadi();
+            return dto;
+        }
+
+        public async Task<Result<{{ e.Name }}Dto>> OlusturAsync({{ e.Name }}Kaydet istek, CancellationToken ct)
+        {
+            if (await DogrulaAsync(null, istek, ct) is { } hata)
+                return hata;
+
+            var kayit = new {{ e.Name }}({{ e.ArgsIstek }}{{ if e.HasLines }}, Satirlar(istek){{ end }});
+            db.{{ e.DbSetName }}.Add(kayit);
+            await db.SaveChangesAsync(ct);
+            return Donustur(kayit);
+        }
+{{~ if e.IsMutable ~}}
+
+        public async Task<Result<{{ e.Name }}Dto>> GuncelleAsync(Guid id, {{ e.Name }}Kaydet istek, CancellationToken ct)
+        {
+            var kayit = await Yukle(id, ct);
+            if (kayit is null)
+                return Bulunamadi();
+            if (await DogrulaAsync(id, istek, ct) is { } hata)
+                return hata;
+
+{{~ if e.IsBelge ~}}
+            var sonuc = kayit.Guncelle({{ e.ArgsIstek }}{{ if e.HasLines }}, Satirlar(istek){{ end }});
+            if (sonuc.IsFailure)
+                return sonuc.Error!;
+{{~ else ~}}
+            kayit.Guncelle({{ e.ArgsIstek }});
+{{~ end ~}}
+            await db.SaveChangesAsync(ct);
+            return Donustur(kayit);
+        }
+
+        public async Task<Result> SilAsync(Guid id, CancellationToken ct)
+        {
+            var kayit = await Yukle(id, ct);
+            if (kayit is null)
+                return Bulunamadi();
+
+{{~ if e.IsBelge ~}}
+            var sonuc = kayit.Sil();
+            if (sonuc.IsFailure)
+                return sonuc;
+{{~ else ~}}
+            kayit.MarkDeleted();
+{{~ end ~}}
+            await db.SaveChangesAsync(ct);
+            return Result.Success();
+        }
+{{~ end ~}}
+{{~ for c in e.Commands ~}}
+
+        /// <summary>{{ c.FromText }} → {{ c.To }}{{ if c.Raises }}; {{ c.Raises }} olayı aynı transaction'da outbox'a yazılır{{ end }}.</summary>
+        public async Task<Result<{{ e.Name }}Dto>> {{ c.Name }}Async(Guid id, CancellationToken ct)
+        {
+            var kayit = await Yukle(id, ct);
+            if (kayit is null)
+                return Bulunamadi();
+
+            var sonuc = kayit.{{ c.Name }}();
+            if (sonuc.IsFailure)
+                return sonuc.Error!;
+
+{{~ if c.Raises ~}}
+            db.AddIntegrationEvent(new {{ c.Raises }}(kayit.Id));
+{{~ end ~}}
+            await db.SaveChangesAsync(ct);
+            return Donustur(kayit);
+        }
+{{~ end ~}}
+{{~ if e.IsMutable || e.HasCommands ~}}
+
+        private Task<{{ e.Name }}?> Yukle(Guid id, CancellationToken ct) =>
+            db.{{ e.DbSetName }}{{ if e.HasLines }}.Include(x => x.Satirlar){{ end }}.FirstOrDefaultAsync(x => x.Id == id, ct);
+{{~ end ~}}
+{{~ if e.HasLines ~}}
+
+        private static IEnumerable<{{ e.Lines.Name }}Girdisi> Satirlar({{ e.Name }}Kaydet istek) =>
+            istek.Satirlar.Select(s => new {{ e.Lines.Name }}Girdisi({{ e.Lines.ArgsS }})).ToList();
+{{~ end ~}}
+
+        private async Task<Error?> DogrulaAsync(Guid? id, {{ e.Name }}Kaydet istek, CancellationToken ct)
+        {
+            if (await validator.ValidateToErrorAsync(istek, ct) is { } gecersiz)
+                return gecersiz;
+{{~ for u in e.Uniques ~}}
+
+            if (await db.{{ e.DbSetName }}.AnyAsync(x => {{ u.Predicate }} && x.Id != id, ct))
+                return Error.Conflict("{{ e.ErrorPrefix }}.{{ u.ErrorCode }}", "{{ u.Message }}");
+{{~ end ~}}
+{{~ for f in e.LocalRefs ~}}
+
+{{~ if f.Nullable ~}}
+            if (istek.{{ f.Name }} is { } {{ f.ParamName }}Degeri && !await db.{{ f.RefDbSet }}.AnyAsync(x => x.Id == {{ f.ParamName }}Degeri, ct))
+{{~ else ~}}
+            if (!await db.{{ f.RefDbSet }}.AnyAsync(x => x.Id == istek.{{ f.Name }}, ct))
+{{~ end ~}}
+                return Error.Validation("{{ e.ErrorPrefix }}.{{ f.Kebab }}-yok", "{{ f.RefEntity }} bulunamadı.");
+{{~ end ~}}
+{{~ for f in e.ExternalRefs ~}}
+
+            if (!await referanslar.ExistsAsync("{{ f.RefModule }}", "{{ f.RefEntity }}", istek.{{ f.Name }}, ct))
+                return Error.Validation("{{ e.ErrorPrefix }}.{{ f.Kebab }}-yok", "{{ f.RefModule }}.{{ f.RefEntity }} bulunamadı.");
+{{~ end ~}}
+{{~ if e.HasLines ~}}
+{{~ for f in e.Lines.LocalRefs ~}}
+
+            var liste{{ f.Name }} = istek.Satirlar{{ if f.Nullable }}.Where(s => s.{{ f.Name }} != null).Select(s => s.{{ f.Name }}!.Value){{ else }}.Select(s => s.{{ f.Name }}){{ end }}.Distinct().ToList();
+            if (await db.{{ f.RefDbSet }}.CountAsync(x => liste{{ f.Name }}.Contains(x.Id), ct) != liste{{ f.Name }}.Count)
+                return Error.Validation("{{ e.ErrorPrefix }}.satir-{{ f.Kebab }}-yok", "Satırlardaki {{ f.RefEntity }} kayıtlarından en az biri bulunamadı.");
+{{~ end ~}}
+{{~ for f in e.Lines.ExternalRefs ~}}
+
+            foreach (var deger in istek.Satirlar.Select(s => s.{{ f.Name }}).Distinct())
+            {
+                if (!await referanslar.ExistsAsync("{{ f.RefModule }}", "{{ f.RefEntity }}", deger, ct))
+                    return Error.Validation("{{ e.ErrorPrefix }}.satir-{{ f.Kebab }}-yok", "Satırlardaki {{ f.RefModule }}.{{ f.RefEntity }} kayıtlarından en az biri bulunamadı.");
+            }
+{{~ end ~}}
+{{~ end ~}}
+
+            Error? ek = null;
+            KaydetKurallari(id, istek, ref ek);
+            return ek;
+        }
+
+        /// <summary>Senkron ek kurallar: <paramref name="hata"/> atanırsa kayıt reddedilir. <paramref name="id"/> yeni kayıtta null.</summary>
+        partial void KaydetKurallari(Guid? id, {{ e.Name }}Kaydet istek, ref Error? hata);
+
+        private static Error Bulunamadi() => Error.NotFound("{{ e.ErrorPrefix }}.bulunamadi", "{{ e.Name }} bulunamadı.");
+
+        private static IQueryable<{{ e.Name }}> Sirala(IQueryable<{{ e.Name }}> sorgu, PageRequest istek) => istek.Sort?.ToLowerInvariant() switch
+        {
+{{~ for f in e.SortableFields ~}}
+            "{{ f.SortKey }}" => istek.Desc ? sorgu.OrderByDescending(x => x.{{ f.Name }}).ThenBy(x => x.Id) : sorgu.OrderBy(x => x.{{ f.Name }}).ThenBy(x => x.Id),
+{{~ end ~}}
+            _ => istek.Desc ? sorgu.OrderByDescending(x => x.Id) : sorgu.OrderBy(x => x.Id)
+        };
+    }
+}

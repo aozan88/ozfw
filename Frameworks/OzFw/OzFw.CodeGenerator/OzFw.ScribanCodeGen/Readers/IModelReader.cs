@@ -25,7 +25,8 @@ namespace OzFw.ScribanCodeGen.Readers
             new JsonModelReader(),
             new CsvModelReader(),
             new DbmlModelReader(),
-            new MermaidModelReader()
+            new MermaidModelReader(),
+            new YamlModelReader()
         };
 
         public static IModelReader ForPath(string path)
@@ -35,14 +36,17 @@ namespace OzFw.ScribanCodeGen.Readers
                 ?? throw new ModelReadException($"Desteklenmeyen model dosyası uzantısı '{ext}'. Desteklenenler: {string.Join(", ", All.SelectMany(r => r.Extensions))}.");
         }
 
-        /// <summary>Dosyayı okur, isteğe bağlı modül/şema geçersiz kılmalarını uygular ve modeli normalize eder.</summary>
-        public static CodeGenModel Load(string path, string? module = null, string? dbSchema = null, string? namespaceRoot = null)
+        /// <summary>
+        /// Dosyayı okur, isteğe bağlı modül/şema/paket geçersiz kılmalarını uygular ve modeli paketin kurallarıyla normalize eder.
+        /// </summary>
+        public static CodeGenModel Load(string path, string? module = null, string? dbSchema = null, string? namespaceRoot = null, string? pack = null)
         {
             var model = ForPath(path).Read(File.ReadAllText(path));
             if (!string.IsNullOrWhiteSpace(module)) model.Module = module;
             if (!string.IsNullOrWhiteSpace(dbSchema)) model.DbSchema = dbSchema;
             if (!string.IsNullOrWhiteSpace(namespaceRoot)) model.NamespaceRoot = namespaceRoot;
-            return ModelNormalizer.Normalize(model);
+            if (!string.IsNullOrWhiteSpace(pack)) model.Pack = pack;
+            return ModelNormalizer.Normalize(model, Code.PackCatalog.Load(model.Pack).ToModelRules());
         }
     }
 }

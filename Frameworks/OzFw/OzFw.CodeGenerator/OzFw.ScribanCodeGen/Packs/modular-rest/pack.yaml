@@ -1,0 +1,43 @@
+# Topolojiden bağımsız modül (OzFw.Modular): modül başına iç proje + Contracts + mimari test projesi.
+# REST uçları + ApiResponse<T>, kendi şeması ve DbContext'i, outbox ile olay yayını, code-first (EF migration).
+name: modular-rest
+description: OzFw.Modular modülü (IOzFwModule, ModuleDbContext, outbox, REST + ApiResponse, tanim/belge/defter)
+sql: false
+rules:
+  kinds: [tanim, belge, defter]
+  crossModuleRefs: true
+  plural: tr
+  baseType: AuditableAggregateRoot
+  reservedFields: [Id, CreatedAt, CreatedBy, UpdatedAt, UpdatedBy, IsDeleted, DomainEvents, Satirlar, Duzenlenebilir]
+variables:
+  backend: "Projects/backend/{{ m.NamespaceRoot }}"
+  dir: "{{ v.backend }}/Modules/{{ m.Name }}"
+  ns: "{{ m.NamespaceRoot }}.Modules.{{ m.Name }}"
+  project: "{{ v.dir }}/{{ v.ns }}"
+  contracts: "{{ v.dir }}/{{ v.ns }}.Contracts"
+  tests: "{{ v.dir }}/{{ v.ns }}.Tests"
+solution: "{{ v.backend }}/{{ m.NamespaceRoot }}.sln"
+solutionFolder: "Modules/{{ m.Name }}"
+outputs:
+  # Her aggregate
+  - { scope: entity, template: entity, path: "{{ v.project }}/Domain/{{ e.Name }}.g.cs" }
+  - { scope: entity, template: entity_stub, path: "{{ v.project }}/Domain/{{ e.Name }}.cs", scaffold: true }
+  - { scope: entity, template: entity_config, path: "{{ v.project }}/Infrastructure/Configurations/{{ e.Name }}Configuration.g.cs" }
+  - { scope: entity, template: dtos, path: "{{ v.project }}/Application/{{ e.Name }}Dtos.g.cs" }
+  - { scope: entity, template: validator, path: "{{ v.project }}/Application/{{ e.Name }}Validator.g.cs" }
+  - { scope: entity, template: service, path: "{{ v.project }}/Application/{{ e.Name }}Servisi.g.cs" }
+  - { scope: entity, template: service_stub, path: "{{ v.project }}/Application/{{ e.Name }}Servisi.cs", scaffold: true }
+  - { scope: entity, template: controller, path: "{{ v.project }}/Api/{{ e.Name }}Controller.g.cs" }
+
+  # Modül
+  - { template: module, path: "{{ v.project }}/{{ m.ModuleClass }}.g.cs" }
+  - { template: module_stub, path: "{{ v.project }}/{{ m.ModuleClass }}.cs", scaffold: true }
+  - { template: dbcontext, path: "{{ v.project }}/Infrastructure/{{ m.DbContextClass }}.g.cs" }
+  - { template: permissions, path: "{{ v.contracts }}/{{ m.PermissionsClass }}.g.cs" }
+  - { template: contracts, path: "{{ v.contracts }}/{{ m.Name }}Contracts.g.cs", when: "m.HasContracts" }
+  - { template: architecture_tests, path: "{{ v.tests }}/{{ m.Name }}ArchitectureTests.g.cs" }
+
+  # Projeler (bir kez)
+  - { template: module_csproj, path: "{{ v.project }}/{{ v.ns }}.csproj", scaffold: true }
+  - { template: contracts_csproj, path: "{{ v.contracts }}/{{ v.ns }}.Contracts.csproj", scaffold: true }
+  - { template: tests_csproj, path: "{{ v.tests }}/{{ v.ns }}.Tests.csproj", scaffold: true }

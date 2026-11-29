@@ -1,0 +1,20 @@
+using OzFw.Modular;
+
+namespace {{ v.ns }}.Contracts
+{
+    /// <summary>{{ m.DisplayNameSummary }} izinleri. Kimlik modülü bu kodlarla yetki verir.</summary>
+    public static partial class {{ m.PermissionsClass }}
+    {
+{{~ for p in m.Permissions ~}}
+        /// <summary>{{ p.Summary }}</summary>
+        public const string {{ p.ConstName }} = "{{ p.FullCode }}";
+
+{{~ end ~}}
+        public static IReadOnlyList<PermissionDefinition> All { get; } =
+        [
+{{~ for p in m.Permissions ~}}
+            new({{ p.ConstName }}, "{{ m.Name }}", "{{ p.Literal }}"),
+{{~ end ~}}
+        ];
+    }
+}

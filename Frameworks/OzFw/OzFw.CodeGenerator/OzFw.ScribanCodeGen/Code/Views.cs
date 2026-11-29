@@ -7,6 +7,7 @@ namespace OzFw.ScribanCodeGen.Code
     public sealed class ModuleView
     {
         public required string Name { get; init; }
+        public required string DisplayName { get; init; }
         public required string NamespaceRoot { get; init; }
         public required string DbSchema { get; init; }
         public required string ProjectPrefix { get; init; }
@@ -15,8 +16,11 @@ namespace OzFw.ScribanCodeGen.Code
         public required ModulePaths Paths { get; init; }
         public required List<EntityView> Entities { get; init; }
         public required List<BaseColumnView> BaseColumns { get; init; }
+        public required List<string> DependsOn { get; init; }
+        public required List<PermissionView> Permissions { get; init; }
+        public required List<EventView> Events { get; init; }
 
-        // Namespace'ler (mevcut Ortak/Sistem modülleriyle aynı düzen)
+        // Namespace'ler (mevcut Ortak/Sistem modülleriyle aynı düzen — classic-usbs)
         public string DomainNs => $"{NamespaceRoot}.Common.Domain";
         public string DtosNs => $"{NamespaceRoot}.Common.Dtos.{Name}Dtos";
         public string ContractNs => $"{Name}.Application.Contract";
@@ -31,27 +35,90 @@ namespace OzFw.ScribanCodeGen.Code
         public string ControllersNs => $"{Name}.API.Controllers";
         public string ApiNs => $"{Name}.API";
 
+        // modular-rest
+        /// <summary>Hata kodu ve route öneki: "stok".</summary>
+        public string Kebab => Naming.ToKebab(Name);
+        public string RoutePrefix => "api/" + Kebab;
+        public string DisplayNameLiteral => EntityView.Cs(DisplayName);
+        public string DisplayNameSummary => EntityView.Xml(DisplayName)!;
+        public string ModuleClass => Name + "Module";
+        public string DbContextClass => Name + "DbContext";
+        public string PermissionsClass => Name + "Permissions";
+        /// <summary>C# koleksiyon ifadesi içeriği: "Organizasyon", "Settings"</summary>
+        public string DependsOnLiteral => string.Join(", ", DependsOn.Select(d => $"\"{d}\""));
+        public bool HasPermissions => Permissions.Count > 0;
+        public bool HasEvents => Events.Count > 0;
+        public List<EntityView> StatefulEntities => Entities.Where(e => e.HasStates).ToList();
+        public bool HasContracts => HasEvents || StatefulEntities.Count > 0;
+        public bool HasExternalRefs => Entities.Any(e => e.HasExternalRefs || (e.Lines?.HasExternalRefs ?? false));
+        /// <summary>Aggregate'ler ve satır varlıkları (DbContext/konfigürasyon için).</summary>
+        public List<EntityView> AllEntities => Entities.SelectMany(e => e.Lines == null ? new[] { e } : new[] { e, e.Lines }).ToList();
+
         public static ModuleView From(CodeGenModel model, int apiPort)
         {
             var root = model.NamespaceRoot!;
+            var kebab = Naming.ToKebab(model.Module);
+            var permissions = (model.Permissions ?? new()).Select(p => new PermissionView
+            {
+                Code = p.Code,
+                FullCode = $"{model.Module.ToLowerInvariant()}.{p.Code}",
+                ConstName = ModelNormalizer.PermissionConstName(p.Code),
+                DisplayName = p.DisplayName ?? p.Code
+            }).ToList();
+            var constFor = permissions.ToDictionary(p => p.Code, p => p.ConstName);
+            var entities = model.Entities.Select(e => EntityView.From(model, e, kebab, constFor)).ToList();
+
             return new ModuleView
             {
                 Name = model.Module,
+                DisplayName = model.DisplayName ?? model.Module,
                 NamespaceRoot = root,
                 DbSchema = model.DbSchema!,
                 ProjectPrefix = $"{root}.{model.Module}",
                 HttpsPort = apiPort,
                 HttpPort = apiPort + 1,
                 Paths = ModulePaths.For(root, model.Module),
-                Entities = model.Entities.Select(e => EntityView.From(model, e)).ToList(),
-                BaseColumns = BaseEntityFields.All.Select(b => new BaseColumnView(b.Name, b.Column, b.SqlType, b.Nullable)).ToList()
+                Entities = entities,
+                BaseColumns = BaseEntityFields.All.Select(b => new BaseColumnView(b.Name, b.Column, b.SqlType, b.Nullable)).ToList(),
+                DependsOn = model.DependsOn ?? new(),
+                Permissions = permissions,
+                Events = entities.SelectMany(e => e.Commands.Where(c => c.Raises != null).Select(c => new EventView
+                {
+                    Name = c.Raises!,
+                    Aggregate = e.Name,
+                    IdName = e.Name + "Id",
+                    Command = c.Name,
+                    Description = c.Description
+                })).OrderBy(x => x.Name, StringComparer.Ordinal).ToList()
             };
         }
     }
 
     public sealed record BaseColumnView(string Name, string Column, string ColumnType, bool Nullable);
 
-    /// <summary>Repo köküne göre yollar (Projects/backend/{root}/...).</summary>
+    public sealed class PermissionView
+    {
+        public required string Code { get; init; }
+        /// <summary>Modül adıyla: "stok.kart.okuma".</summary>
+        public required string FullCode { get; init; }
+        public required string ConstName { get; init; }
+        public required string DisplayName { get; init; }
+        /// <summary>XML belge yorumu için kaçışlı ad.</summary>
+        public string Summary => EntityView.Xml(DisplayName)!;
+        /// <summary>C# string literal içeriği için kaçışlı ad.</summary>
+        public string Literal => EntityView.Cs(DisplayName);
+    }
+
+    public sealed class EventView
+    {
+        public required string Name { get; init; }
+        public required string Aggregate { get; init; }
+        public required string IdName { get; init; }
+        public required string Command { get; init; }
+        public string? Description { get; init; }
+    }
+
+    /// <summary>Repo köküne göre yollar (Projects/backend/{root}/...) — classic-usbs.</summary>
     public sealed class ModulePaths
     {
         public required string Domain { get; init; }
@@ -96,19 +163,150 @@ namespace OzFw.ScribanCodeGen.Code
         public List<FieldView> DtoNamedFields => Fields.Where(f => !string.IsNullOrEmpty(f.DtoName)).ToList();
         public bool HasDtoNames => DtoNamedFields.Count > 0;
 
-        public static EntityView From(CodeGenModel model, EntityModel e) => new()
+        // modular-rest
+        public string Kind { get; init; } = EntityKinds.Tanim;
+        public bool IsTanim => Kind == EntityKinds.Tanim;
+        public bool IsBelge => Kind == EntityKinds.Belge;
+        public bool IsDefter => Kind == EntityKinds.Defter;
+        /// <summary>Güncelleme ve silme uçları var mı (defter append-only).</summary>
+        public bool IsMutable => !IsDefter;
+        public bool IsSoftDeletable => !IsDefter && !IsLine;
+        public string Route { get; init; } = "";
+        /// <summary>Hata kodu öneki: "stok.birim".</summary>
+        public string ErrorPrefix { get; init; } = "";
+        public string Var => Naming.ToCamelIdentifier(Name);
+        public EntityView? Lines { get; init; }
+        public bool HasLines => Lines != null;
+        public bool IsLine => HeaderName != null;
+        public string? HeaderName { get; init; }
+        public string? HeaderFk => HeaderName == null ? null : HeaderName + "Id";
+        public List<string> States { get; init; } = new();
+        public bool HasStates => States.Count > 0;
+        public string? InitialState => States.FirstOrDefault();
+        public string StateEnum => Name + "Durumu";
+        public List<CommandView> Commands { get; init; } = new();
+        public List<UniqueView> Uniques { get; init; } = new();
+        public string? ReadPermission { get; init; }
+        public string? WritePermission { get; init; }
+        public List<FieldView> LocalRefs => Fields.Where(f => f.IsLocalRef).ToList();
+        public List<FieldView> ExternalRefs => Fields.Where(f => f.IsExternalRef).ToList();
+        public bool HasExternalRefs => ExternalRefs.Count > 0;
+        /// <summary>Başlıkta ya da satırlarda modüller arası referans var mı (servis ExternalReferences alır).</summary>
+        public bool NeedsExternalReferences => HasExternalRefs || (Lines?.HasExternalRefs ?? false);
+        public List<FieldView> SortableFields => Fields.Where(f => f.IsSortable).ToList();
+        public List<FieldView> ValidatedFields => Fields.Where(f => f.ValidatorRules.Length > 0).ToList();
+
+        /// <summary>"string kod, string ad" (constructor/Guncelle parametreleri).</summary>
+        public string ParamList => string.Join(", ", Fields.Select(f => $"{f.EntityType} {f.ParamName}"));
+        public string ArgList => string.Join(", ", Fields.Select(f => f.ParamName));
+
+        /// <summary>"istek.Kod, istek.Ad" — istek DTO'sundan argüman listesi.</summary>
+        public string ArgsIstek => ArgsFrom("istek");
+
+        /// <summary>"s.StokKartiId, s.Miktar" — satır (lambda değişkeni s) argümanları.</summary>
+        public string ArgsS => ArgsFrom("s");
+
+        /// <summary>"x.Id, x.Kod, x.Ad" — DTO kurucu argümanları (Id dahil).</summary>
+        public string DtoArgsX => string.Join(", ", new[] { "x.Id" }.Concat(Fields.Select(f => $"x.{f.Name}")));
+
+        public bool HasCommands => Commands.Count > 0;
+
+        /// <summary>Liste ucunun DTO'su: satırlı belgede satırsız özet, diğerlerinde tam DTO.</summary>
+        public string ListDto => HasLines ? Name + "ListeDto" : Name + "Dto";
+
+        private string ArgsFrom(string source) => string.Join(", ", Fields.Select(f => $"{source}.{f.Name}"));
+
+        /// <summary>"Guid Id, string Kod, string Ad" — DTO record parametreleri (Id dahil).</summary>
+        public string DtoParams => string.Join(", ", new[] { "Guid Id" }.Concat(Fields.Select(f => $"{f.EntityType} {f.Name}")));
+
+        /// <summary>"string Kod, string Ad" — kaydetme isteği record parametreleri.</summary>
+        public string RequestParams => string.Join(", ", Fields.Select(f => $"{f.EntityType} {f.Name}"));
+
+        public static EntityView From(CodeGenModel model, EntityModel e) =>
+            From(model, e, Naming.ToKebab(model.Module), new Dictionary<string, string>());
+
+        public static EntityView From(CodeGenModel model, EntityModel e, string moduleKebab, IReadOnlyDictionary<string, string> permissionConsts, string? header = null)
         {
-            Name = e.Name,
-            Table = e.Table!,
-            DbSetName = e.DbSetName!,
-            Description = Xml(e.Description),
-            PkName = PostgresDdlGenerator.ConstraintName("pk", e.Table!),
-            Fields = e.Fields.Select(FieldView.From).ToList(),
-            Relations = e.Relations.Select(r => RelationView.From(e, r)).ToList()
-        };
+            string? Const(string? code) => code != null && permissionConsts.TryGetValue(code, out var c) ? c : null;
+            var fields = e.Fields.Select(f => FieldView.From(f, model)).ToList();
+            var write = Const(e.WritePermission);
+
+            return new EntityView
+            {
+                Name = e.Name,
+                Table = e.Table!,
+                DbSetName = e.DbSetName!,
+                Description = Xml(e.Description),
+                PkName = PostgresDdlGenerator.ConstraintName("pk", e.Table!),
+                Fields = fields,
+                Relations = e.Relations.Select(r => RelationView.From(e, r)).ToList(),
+                Kind = e.Kind ?? EntityKinds.Tanim,
+                Route = e.Route ?? Naming.ToKebab(e.DbSetName!),
+                ErrorPrefix = $"{moduleKebab}.{Naming.ToKebab(e.Name)}",
+                HeaderName = header,
+                Lines = e.Lines == null ? null : From(model, e.Lines, moduleKebab, permissionConsts, header: e.Name),
+                States = e.States ?? new(),
+                Commands = (e.Commands ?? new()).Select(c => new CommandView
+                {
+                    Name = c.Name,
+                    Route = Naming.ToKebab(c.Name),
+                    From = c.From,
+                    To = c.To,
+                    StatePattern = string.Join(" or ", c.From.Select(s => $"{e.Name}Durumu.{s}")),
+                    PermissionConst = Const(c.Permission) ?? write,
+                    Raises = c.Raises,
+                    Description = Xml(c.Description)
+                }).ToList(),
+                Uniques = (e.Unique ?? new()).Select(u => UniqueView.From(u, fields, e.Name)).ToList(),
+                ReadPermission = Const(e.ReadPermission),
+                WritePermission = write
+            };
+        }
 
         internal static string? Xml(string? text) =>
             text?.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+
+        internal static string Cs(string text) => text.Replace("\\", "\\\\").Replace("\"", "\\\"");
+    }
+
+    public sealed class CommandView
+    {
+        public required string Name { get; init; }
+        public required string Route { get; init; }
+        public required List<string> From { get; init; }
+        public required string To { get; init; }
+        /// <summary>"MalzemeFisiDurumu.Taslak or MalzemeFisiDurumu.Onayli"</summary>
+        public required string StatePattern { get; init; }
+        public string? PermissionConst { get; init; }
+        public string? Raises { get; init; }
+        public string? Description { get; init; }
+        public string FromText => string.Join(", ", From);
+    }
+
+    public sealed class UniqueView
+    {
+        public required List<FieldView> Fields { get; init; }
+        /// <summary>"x => x.Kod" ya da "x => new { x.DepoId, x.Kod }"</summary>
+        public required string IndexExpression { get; init; }
+        /// <summary>"x.DepoId == istek.DepoId &amp;&amp; x.Kod == istek.Kod"</summary>
+        public required string Predicate { get; init; }
+        public required string ErrorCode { get; init; }
+        public required string Message { get; init; }
+
+        public static UniqueView From(string unique, List<FieldView> all, string entity)
+        {
+            var fields = unique.Split('+').Select(n => all.First(f => f.Name == n)).ToList();
+            return new UniqueView
+            {
+                Fields = fields,
+                IndexExpression = fields.Count == 1 ? $"x => x.{fields[0].Name}" : $"x => new {{ {string.Join(", ", fields.Select(f => "x." + f.Name))} }}",
+                Predicate = string.Join(" && ", fields.Select(f => $"x.{f.Name} == istek.{f.Name}")),
+                ErrorCode = string.Join("-", fields.Select(f => Naming.ToKebab(f.Name))) + "-tekrar",
+                Message = fields.Count == 1
+                    ? $"Bu {fields[0].Name} değerine sahip başka bir {entity} kaydı var."
+                    : $"Bu {string.Join(" + ", fields.Select(f => f.Name))} birleşimine sahip başka bir {entity} kaydı var."
+            };
+        }
     }
 
     public sealed class FieldView
@@ -134,13 +332,42 @@ namespace OzFw.ScribanCodeGen.Code
         public string DtoPropertyName => string.IsNullOrEmpty(DtoName) ? Name : DtoName;
         public string? Description { get; init; }
 
-        public static FieldView From(FieldModel f)
+        // modular-rest
+        public string ParamName => Naming.ToCamelIdentifier(Name);
+        public string Kebab => Naming.ToKebab(Name);
+        public bool IsLocalRef { get; init; }
+        public bool IsExternalRef { get; init; }
+        public string? RefModule { get; init; }
+        public string? RefEntity { get; init; }
+        /// <summary>Yerel referansın hedef DbSet'i (varlık kontrolü için).</summary>
+        public string? RefDbSet { get; init; }
+        public bool IsSortable { get; init; }
+        /// <summary>Sıralama anahtarı: alan adının küçük harfi ("stokkartiid").</summary>
+        public string SortKey => Name.ToLowerInvariant();
+        /// <summary>FluentValidation zinciri: ".NotEmpty().MaximumLength(20)" — yoksa boş.</summary>
+        public required string ValidatorRules { get; init; }
+
+        public static FieldView From(FieldModel f) => From(f, null);
+
+        public static FieldView From(FieldModel f, CodeGenModel? model)
         {
             var isEnum = TypeMap.IsEnum(f.Type);
             var clr = isEnum ? f.Type[TypeMap.EnumPrefix.Length..] : f.Type;
             var dtoClr = isEnum ? "int" : clr;
             var isRef = f.Type is TypeMap.String or TypeMap.Bytes;
             string Suffix(string t) => f.Nullable ? t + "?" : t;
+
+            var external = f.Ref != null && f.Ref.Contains('.');
+            var refParts = f.Ref?.Split('.');
+            var target = model?.Entities.FirstOrDefault(x => !external && x.Name == f.Ref);
+
+            var rules = new List<string>();
+            if (!f.Nullable && f.Type is TypeMap.String or TypeMap.Guid or TypeMap.DateOnly or TypeMap.DateTime)
+                rules.Add("NotEmpty()");
+            if (f.MaxLength.HasValue)
+                rules.Add($"MaximumLength({f.MaxLength})");
+            if (f.Precision.HasValue)
+                rules.Add($"PrecisionScale({f.Precision}, {f.Scale ?? 0}, true)");
 
             return new FieldView
             {
@@ -158,7 +385,14 @@ namespace OzFw.ScribanCodeGen.Code
                 Precision = f.Precision,
                 Scale = f.Scale,
                 DtoName = f.DtoName,
-                Description = EntityView.Xml(f.Description)
+                Description = EntityView.Xml(f.Description),
+                IsLocalRef = f.Ref != null && !external,
+                IsExternalRef = external,
+                RefModule = external ? refParts![0] : null,
+                RefEntity = f.Ref == null ? null : refParts![^1],
+                RefDbSet = target?.DbSetName,
+                IsSortable = f.Type is not (TypeMap.Bytes or TypeMap.Geometry),
+                ValidatorRules = rules.Count == 0 ? "" : "." + string.Join(".", rules)
             };
         }
     }

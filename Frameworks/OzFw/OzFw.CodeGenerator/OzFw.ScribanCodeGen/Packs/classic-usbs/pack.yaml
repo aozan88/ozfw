@@ -1,0 +1,40 @@
+# Mevcut USBS düzeni: modül başına Application/Data/API projeleri, entity ve DTO'lar ortak projelerde,
+# BaseService/GenericRepository/BaseController üzerinden CRUD. Yalnızca tanım tabloları (kind: tanim).
+name: classic-usbs
+description: USBS düzeni (OzFw.ServiceBase + BaseController, POST .../getAll zarfı, DB-first DDL)
+sql: true
+rules:
+  kinds: [tanim]
+  crossModuleRefs: false
+  plural: s
+  reservedFields: [Id, OlusturanKisi, OlusturulmaTarihi, DegistirenKisi, DegistirilmeTarihi, Versiyon, Durum, LanguageTag]
+solution: "{{ m.Paths.Solution }}"
+solutionFolder: "{{ m.Paths.SolutionFolder }}"
+outputs:
+  - { scope: entity, template: entity, path: "{{ m.Paths.Domain }}/{{ m.Name }}Entities/{{ e.Name }}.g.cs" }
+  - { scope: entity, template: dto, path: "{{ m.Paths.Dtos }}/{{ m.Name }}Dtos/{{ e.Name }}Dto.g.cs" }
+  - { scope: entity, template: irepository, path: "{{ m.Paths.Application }}/Contract/I{{ e.Name }}Repository.g.cs" }
+  - { scope: entity, template: iservice, path: "{{ m.Paths.Application }}/Business/I{{ e.Name }}Servis.g.cs" }
+  - { scope: entity, template: service, path: "{{ m.Paths.Application }}/Business/{{ e.Name }}Servis.g.cs" }
+  - { scope: entity, template: service_stub, path: "{{ m.Paths.Application }}/Business/{{ e.Name }}Servis.cs", scaffold: true }
+  - { scope: entity, template: validation, path: "{{ m.Paths.Application }}/Validations/{{ e.Name }}DtoValidation.g.cs" }
+  - { scope: entity, template: entity_config, path: "{{ m.Paths.Data }}/Persistence/Configurations/{{ e.Name }}Configuration.g.cs" }
+  - { scope: entity, template: repository, path: "{{ m.Paths.Data }}/Repositories/{{ e.Name }}Repository.g.cs" }
+  - { scope: entity, template: controller, path: "{{ m.Paths.Api }}/Controllers/{{ e.Name }}Controller.g.cs" }
+
+  - { template: base_columns, path: "{{ m.Paths.Data }}/Persistence/Configurations/BaseEntityColumns.g.cs" }
+  - { template: dbcontext_g, path: "{{ m.Paths.Data }}/Persistence/{{ m.Name }}DbContext.g.cs" }
+  - { template: data_registration, path: "{{ m.Paths.Data }}/Registration/{{ m.Name }}DataRegistration.g.cs" }
+  - { template: app_registration, path: "{{ m.Paths.Application }}/Registration/{{ m.Name }}ApplicationRegistration.g.cs" }
+  - { template: generated_mappings, path: "{{ m.Paths.Application }}/Mappings/GeneratedMappings.g.cs" }
+
+  - { template: dbcontext_stub, path: "{{ m.Paths.Data }}/Persistence/{{ m.Name }}DbContext.cs", scaffold: true }
+  - { template: mapster_stub, path: "{{ m.Paths.Application }}/Mappings/MapsterConfig.cs", scaffold: true }
+  - { template: application_csproj, path: "{{ m.Paths.Application }}/{{ m.ProjectPrefix }}.Application.csproj", scaffold: true }
+  - { template: data_csproj, path: "{{ m.Paths.Data }}/{{ m.ProjectPrefix }}.Data.csproj", scaffold: true }
+  - { template: api_csproj, path: "{{ m.Paths.Api }}/{{ m.ProjectPrefix }}.API.csproj", scaffold: true }
+  - { template: api_project_stub, path: "{{ m.Paths.Api }}/Extensions/{{ m.Name }}ApiProject.cs", scaffold: true }
+  - { template: program_stub, path: "{{ m.Paths.Api }}/Program.cs", scaffold: true }
+  - { template: launchsettings, path: "{{ m.Paths.Api }}/Properties/launchSettings.json", scaffold: true }
+  - { template: appsettings, path: "{{ m.Paths.Api }}/appsettings.json", scaffold: true }
+  - { template: appsettings_dev, path: "{{ m.Paths.Api }}/appsettings.Development.json", scaffold: true }

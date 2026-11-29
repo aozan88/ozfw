@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace OzFw.ScribanCodeGen.Model
 {
     public sealed class ModelValidationException : Exception
@@ -15,13 +17,17 @@ namespace OzFw.ScribanCodeGen.Model
     /// Ham modeli (okuyucunun ürettiği) üretime hazır hale getirir: varsayılan adları doldurur,
     /// tipleri kanonik hale çevirir, eksik FK alanlarını ekler ve tüm hataları toplayıp tek seferde bildirir.
     /// Sonuç deterministiktir: aynı içerikteki modeller hangi formattan gelirse gelsin aynı çıktıyı verir.
+    /// Paket kuralları (<see cref="ModelRules"/>) desteklenen türleri, ayrılmış alanları ve modüller arası referansı belirler.
     /// </summary>
     public static class ModelNormalizer
     {
         public const string DefaultNamespaceRoot = "USBS";
 
-        public static CodeGenModel Normalize(CodeGenModel model)
+        private static readonly Regex PermissionRegex = new(@"^[\p{Ll}\p{Nd}_-]+(\.[\p{Ll}\p{Nd}_-]+)*$", RegexOptions.Compiled);
+
+        public static CodeGenModel Normalize(CodeGenModel model, ModelRules? rules = null)
         {
+            rules ??= ModelRules.Classic;
             var errors = new List<string>();
 
             model.Module = model.Module?.Trim() ?? "";
@@ -30,28 +36,47 @@ namespace OzFw.ScribanCodeGen.Model
 
             model.DbSchema = string.IsNullOrWhiteSpace(model.DbSchema) ? Naming.ToSnake(model.Module) : model.DbSchema.Trim();
             model.NamespaceRoot = string.IsNullOrWhiteSpace(model.NamespaceRoot) ? DefaultNamespaceRoot : model.NamespaceRoot.Trim();
+            model.Pack = string.IsNullOrWhiteSpace(model.Pack) ? null : model.Pack.Trim().ToLowerInvariant();
+            model.DisplayName = string.IsNullOrWhiteSpace(model.DisplayName) ? null : model.DisplayName.Trim();
+
+            NormalizeDependencies(model, errors);
+            var permissions = NormalizePermissions(model, errors);
 
             if (model.Entities.Count == 0)
                 errors.Add("Modelde hiç entity yok.");
 
-            foreach (var group in model.Entities.GroupBy(e => e.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+            var lineEntities = model.Entities.Where(e => e.Lines != null).Select(e => e.Lines!).ToList();
+            foreach (var group in model.Entities.Concat(lineEntities).GroupBy(e => e.Name?.Trim(), StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
                 errors.Add($"Entity birden fazla tanımlanmış: '{group.Key}'.");
 
-            var entityNames = new HashSet<string>(model.Entities.Select(e => e.Name), StringComparer.Ordinal);
+            // İlişki hedefi olabilecekler yalnızca aggregate'lerdir; satırlar kendi belgesinin içindedir
+            var entityNames = new HashSet<string>(model.Entities.Select(e => e.Name?.Trim() ?? ""), StringComparer.Ordinal);
+            var lineNames = new HashSet<string>(lineEntities.Select(e => e.Name?.Trim() ?? ""), StringComparer.Ordinal);
 
             foreach (var entity in model.Entities)
             {
-                NormalizeEntity(entity, errors);
+                NormalizeEntity(entity, rules, errors);
+                NormalizeKind(entity, rules, permissions, errors);
+                if (entity.Lines != null)
+                    NormalizeEntity(entity.Lines, rules, errors, header: entity);
             }
 
-            // İlişkiler alanlar normalize edildikten sonra işlenir (FK alanı tipi kontrolü için)
-            foreach (var entity in model.Entities)
+            // Referanslar ve ilişkiler alanlar normalize edildikten sonra işlenir (FK alanı tipi kontrolü için)
+            foreach (var entity in model.Entities.Concat(lineEntities))
             {
+                NormalizeRefs(entity, model, rules, entityNames, lineNames, errors);
                 NormalizeRelations(entity, entityNames, errors);
+                NormalizeUniqueAndUi(entity, errors);
             }
 
-            foreach (var group in model.Entities.GroupBy(e => e.Table, StringComparer.Ordinal).Where(g => g.Count() > 1))
+            foreach (var group in model.Entities.Concat(lineEntities).GroupBy(e => e.Table, StringComparer.Ordinal).Where(g => g.Count() > 1))
                 errors.Add($"Aynı tablo adına sahip entity'ler: {string.Join(", ", group.Select(e => e.Name))} → '{group.Key}'.");
+
+            var events = model.Entities.SelectMany(e => e.Commands ?? new()).Where(c => c.Raises != null).Select(c => c.Raises!).ToList();
+            foreach (var group in events.GroupBy(e => e, StringComparer.Ordinal).Where(g => g.Count() > 1))
+                errors.Add($"Olay birden fazla komutta yayınlanıyor: '{group.Key}'. Her olay tek bir komuta ait olmalı.");
+            foreach (var clash in events.Where(e => entityNames.Contains(e) || lineNames.Contains(e)))
+                errors.Add($"Olay adı '{clash}' bir entity adıyla çakışıyor.");
 
             if (errors.Count > 0)
                 throw new ModelValidationException(errors);
@@ -61,7 +86,46 @@ namespace OzFw.ScribanCodeGen.Model
             return model;
         }
 
-        private static void NormalizeEntity(EntityModel entity, List<string> errors)
+        private static void NormalizeDependencies(CodeGenModel model, List<string> errors)
+        {
+            if (model.DependsOn == null)
+                return;
+
+            model.DependsOn = model.DependsOn.Select(d => d?.Trim() ?? "").ToList();
+            foreach (var dep in model.DependsOn.Where(d => !Naming.IsIdentifier(d)))
+                errors.Add($"dependsOn içinde geçersiz modül adı: '{dep}'.");
+            if (model.DependsOn.Contains(model.Module, StringComparer.OrdinalIgnoreCase))
+                errors.Add($"Modül kendisine bağımlı olamaz: '{model.Module}'.");
+            model.DependsOn = model.DependsOn.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        private static HashSet<string> NormalizePermissions(CodeGenModel model, List<string> errors)
+        {
+            var codes = new HashSet<string>(StringComparer.Ordinal);
+            if (model.Permissions == null)
+                return codes;
+
+            foreach (var permission in model.Permissions)
+            {
+                permission.Code = NormalizePermissionCode(permission.Code);
+                permission.DisplayName = string.IsNullOrWhiteSpace(permission.DisplayName) ? null : permission.DisplayName.Trim();
+                if (!PermissionRegex.IsMatch(permission.Code))
+                    errors.Add($"İzin kodu geçersiz: '{permission.Code}' (küçük harf, rakam, '.', '-', '_'; modül adı olmadan, ör. 'kart.okuma').");
+                else if (!codes.Add(permission.Code))
+                    errors.Add($"İzin birden fazla tanımlanmış: '{permission.Code}'.");
+            }
+
+            foreach (var group in model.Permissions.GroupBy(p => PermissionConstName(p.Code), StringComparer.Ordinal).Where(g => g.Count() > 1))
+                errors.Add($"İzinler aynı sabit adına düşüyor ({group.Key}): {string.Join(", ", group.Select(p => p.Code))}.");
+            return codes;
+        }
+
+        public static string NormalizePermissionCode(string? code) => code?.Trim().ToLowerInvariant() ?? "";
+
+        /// <summary>"kart.okuma" → "KartOkuma" (Contracts'taki sabit adı).</summary>
+        public static string PermissionConstName(string code) => Naming.ToPascal(code);
+
+        private static void NormalizeEntity(EntityModel entity, ModelRules rules, List<string> errors, EntityModel? header = null)
         {
             entity.Name = entity.Name?.Trim() ?? "";
             var where = $"'{entity.Name}'";
@@ -69,8 +133,12 @@ namespace OzFw.ScribanCodeGen.Model
                 errors.Add($"Entity adı geçersiz: {where}.");
 
             entity.Table = string.IsNullOrWhiteSpace(entity.Table) ? Naming.ToSnake(entity.Name) : entity.Table.Trim();
-            entity.DbSetName = string.IsNullOrWhiteSpace(entity.DbSetName) ? entity.Name + "s" : entity.DbSetName.Trim();
+            entity.DbSetName = string.IsNullOrWhiteSpace(entity.DbSetName) ? rules.Pluralize(entity.Name) : entity.DbSetName.Trim();
             entity.Description = string.IsNullOrWhiteSpace(entity.Description) ? null : entity.Description.Trim();
+            entity.Route = string.IsNullOrWhiteSpace(entity.Route) ? null : entity.Route.Trim().Trim('/');
+
+            // Satırın başlık FK'sı ve sıra numarası üretici tarafından eklenir
+            var lineReserved = header == null ? Array.Empty<string>() : new[] { header.Name + "Id", "Sira" };
 
             foreach (var field in entity.Fields)
             {
@@ -79,8 +147,14 @@ namespace OzFw.ScribanCodeGen.Model
 
                 if (!Naming.IsIdentifier(field.Name))
                     errors.Add($"Alan adı geçersiz: '{fieldWhere}'.");
-                if (BaseEntityFields.IsBase(field.Name) || (field.Column != null && BaseEntityFields.IsBase(field.Column)))
-                    errors.Add($"'{fieldWhere}' BaseEntity'den gelen bir alanla çakışıyor; bu alanlar otomatik eklenir, modelde tanımlanmaz.");
+                if (rules.IsReserved(field.Name) || (field.Column != null && rules.IsReserved(field.Column)))
+                    errors.Add($"'{fieldWhere}' {rules.BaseType} tabanından gelen bir alanla çakışıyor; bu alanlar otomatik eklenir, modelde tanımlanmaz.");
+                if (lineReserved.Contains(field.Name, StringComparer.OrdinalIgnoreCase))
+                    errors.Add($"'{fieldWhere}' satıra otomatik eklenen bir alanla çakışıyor ({string.Join(", ", lineReserved)}).");
+
+                field.Ref = string.IsNullOrWhiteSpace(field.Ref) ? null : field.Ref.Trim();
+                if (field.Ref != null && string.IsNullOrWhiteSpace(field.Type))
+                    field.Type = TypeMap.Guid;
 
                 var parsed = TypeMap.Parse(field.Type);
                 if (parsed == null)
@@ -100,6 +174,8 @@ namespace OzFw.ScribanCodeGen.Model
                         errors.Add($"'{fieldWhere}': maxLength yalnızca string alanlarda kullanılabilir.");
                     if (field.Type != TypeMap.Decimal && (field.Precision.HasValue || field.Scale.HasValue))
                         errors.Add($"'{fieldWhere}': precision/scale yalnızca decimal alanlarda kullanılabilir.");
+                    if (field.Ref != null && field.Type != TypeMap.Guid)
+                        errors.Add($"'{fieldWhere}': ref alanı Guid olmalı (şu an: {field.Type}).");
                 }
 
                 if (field.MaxLength is <= 0)
@@ -120,10 +196,132 @@ namespace OzFw.ScribanCodeGen.Model
                 field.Description = string.IsNullOrWhiteSpace(field.Description) ? null : field.Description.Trim();
             }
 
+            if (entity.Fields.Count == 0 && entity.Relations.Count == 0)
+                errors.Add($"'{entity.Name}' içinde hiç alan yok (tabandan gelenler dışında en az bir alan olmalı).");
             foreach (var group in entity.Fields.GroupBy(f => f.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
                 errors.Add($"'{entity.Name}' içinde alan birden fazla tanımlanmış: '{group.Key}'.");
             foreach (var group in entity.Fields.GroupBy(f => f.Column, StringComparer.Ordinal).Where(g => g.Count() > 1 && g.Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1))
                 errors.Add($"'{entity.Name}' içinde aynı kolon adına düşen alanlar: {string.Join(", ", group.Select(f => f.Name))} → '{group.Key}'.");
+
+            if (header != null)
+            {
+                entity.Kind = null;
+                if (entity.Lines != null || entity.States != null || entity.Commands != null || entity.ReadPermission != null || entity.WritePermission != null || entity.Route != null)
+                    errors.Add($"'{entity.Name}': satır varlığında lines/states/commands/izin/route tanımlanamaz (belgeden gelir).");
+            }
+        }
+
+        private static void NormalizeKind(EntityModel entity, ModelRules rules, HashSet<string> permissions, List<string> errors)
+        {
+            var where = $"'{entity.Name}'";
+            entity.Kind = string.IsNullOrWhiteSpace(entity.Kind) ? EntityKinds.Tanim : entity.Kind.Trim().ToLowerInvariant();
+            if (!EntityKinds.All.Contains(entity.Kind))
+                errors.Add($"{where}: bilinmeyen kind '{entity.Kind}' ({string.Join(", ", EntityKinds.All)}).");
+            else if (!rules.Kinds.Contains(entity.Kind))
+                errors.Add($"{where}: kind '{entity.Kind}' '{rules.PackName}' paketinde desteklenmiyor (desteklenen: {string.Join(", ", rules.Kinds)}).");
+
+            if (entity.Kind != EntityKinds.Belge && (entity.Lines != null || entity.States != null || entity.Commands != null))
+                errors.Add($"{where}: lines, states ve commands yalnızca kind: belge için kullanılabilir.");
+
+            entity.ReadPermission = CheckPermission(entity.ReadPermission, $"{where} okuma izni", permissions, errors);
+            entity.WritePermission = CheckPermission(entity.WritePermission, $"{where} yazma izni", permissions, errors);
+
+            if (entity.States != null)
+            {
+                entity.States = entity.States.Select(s => Naming.ToPascal(s?.Trim() ?? "")).ToList();
+                foreach (var state in entity.States.Where(s => !Naming.IsIdentifier(s)))
+                    errors.Add($"{where}: durum adı geçersiz '{state}'.");
+                foreach (var group in entity.States.GroupBy(s => s, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+                    errors.Add($"{where}: durum birden fazla tanımlanmış '{group.Key}'.");
+                if (entity.States.Count == 0)
+                    errors.Add($"{where}: states boş olamaz (ilk durum başlangıç durumudur).");
+                if (entity.Fields.Any(f => string.Equals(f.Name, "Durum", StringComparison.OrdinalIgnoreCase)))
+                    errors.Add($"{where}: states tanımlıyken 'Durum' alanı tanımlanamaz (otomatik eklenir).");
+            }
+
+            if (entity.Commands == null)
+                return;
+            if (entity.States == null || entity.States.Count == 0)
+                errors.Add($"{where}: commands için states tanımlanmalı.");
+
+            var states = new HashSet<string>(entity.States ?? new(), StringComparer.Ordinal);
+            foreach (var command in entity.Commands)
+            {
+                command.Name = Naming.ToPascal(command.Name?.Trim() ?? "");
+                var cwhere = $"{where} komutu '{command.Name}'";
+                if (!Naming.IsIdentifier(command.Name))
+                    errors.Add($"{where}: komut adı geçersiz '{command.Name}'.");
+
+                command.From = command.From.Select(s => Naming.ToPascal(s?.Trim() ?? "")).Distinct().ToList();
+                command.To = Naming.ToPascal(command.To?.Trim() ?? "");
+                if (command.From.Count == 0)
+                    errors.Add($"{cwhere}: from boş olamaz.");
+                foreach (var state in command.From.Append(command.To).Where(s => !states.Contains(s)).Distinct())
+                    errors.Add($"{cwhere}: '{state}' durumu states içinde yok.");
+
+                command.Permission = CheckPermission(command.Permission, $"{cwhere} izni", permissions, errors);
+                command.Raises = string.IsNullOrWhiteSpace(command.Raises) ? null : Naming.ToPascal(command.Raises.Trim());
+                if (command.Raises != null && !Naming.IsIdentifier(command.Raises))
+                    errors.Add($"{cwhere}: olay adı geçersiz '{command.Raises}'.");
+                command.Description = string.IsNullOrWhiteSpace(command.Description) ? null : command.Description.Trim();
+            }
+
+            foreach (var group in entity.Commands.GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+                errors.Add($"{where}: komut birden fazla tanımlanmış '{group.Key}'.");
+            foreach (var reserved in entity.Commands.Where(c => c.Name is "Olustur" or "Guncelle" or "Sil" or "Listele" or "Getir"))
+                errors.Add($"{where}: '{reserved.Name}' komut adı olarak kullanılamaz (CRUD uçlarıyla çakışır).");
+        }
+
+        private static string? CheckPermission(string? code, string where, HashSet<string> permissions, List<string> errors)
+        {
+            if (string.IsNullOrWhiteSpace(code))
+                return null;
+            code = NormalizePermissionCode(code);
+            if (!permissions.Contains(code))
+                errors.Add($"{where} '{code}' modülün permissions listesinde tanımlı değil.");
+            return code;
+        }
+
+        private static void NormalizeRefs(EntityModel entity, CodeGenModel model, ModelRules rules,
+            HashSet<string> entityNames, HashSet<string> lineNames, List<string> errors)
+        {
+            foreach (var field in entity.Fields.Where(f => f.Ref != null))
+            {
+                var where = $"{entity.Name}.{field.Name}";
+                var parts = field.Ref!.Split('.', StringSplitOptions.TrimEntries);
+                if (parts.Length > 2 || parts.Any(p => !Naming.IsIdentifier(p)))
+                {
+                    errors.Add($"'{where}': ref geçersiz '{field.Ref}' ('Varlik' ya da 'Modul.Varlik').");
+                    continue;
+                }
+
+                if (parts.Length == 2 && !string.Equals(parts[0], model.Module, StringComparison.OrdinalIgnoreCase))
+                {
+                    // Modüller arası: FK yok (E7). Hedef modül Contracts'ıyla doğrulanır.
+                    field.Ref = $"{parts[0]}.{parts[1]}";
+                    if (!rules.CrossModuleRefs)
+                        errors.Add($"'{where}': '{rules.PackName}' paketi modüller arası referansı desteklemiyor ('{field.Ref}').");
+                    else if (model.DependsOn?.Contains(parts[0], StringComparer.OrdinalIgnoreCase) != true)
+                        errors.Add($"'{where}': '{field.Ref}' başka bir modüle referans veriyor; '{parts[0]}' dependsOn listesinde olmalı.");
+                    continue;
+                }
+
+                var target = parts[^1];
+                field.Ref = target;
+                if (lineNames.Contains(target))
+                {
+                    errors.Add($"'{where}': satır varlığına ('{target}') referans verilemez; belgenin kendisine referans verin.");
+                    continue;
+                }
+                if (!entityNames.Contains(target))
+                {
+                    errors.Add($"'{where}': ref hedefi bulunamadı '{target}'.");
+                    continue;
+                }
+
+                if (!entity.Relations.Any(r => string.Equals(r.FkField?.Trim(), field.Name, StringComparison.OrdinalIgnoreCase)))
+                    entity.Relations.Add(new RelationModel { Target = target, FkField = field.Name });
+            }
         }
 
         private static void NormalizeRelations(EntityModel entity, HashSet<string> entityNames, List<string> errors)
@@ -167,7 +365,10 @@ namespace OzFw.ScribanCodeGen.Model
                         errors.Add($"'{entity.Name}.{fk.Name}' FK alanı Guid olmalı (şu an: {fk.Type}).");
                     if (relation.Required.HasValue && relation.Required.Value == fk.Nullable)
                         errors.Add($"'{where}': required={relation.Required.Value.ToString().ToLowerInvariant()} ama FK alanı '{fk.Name}' nullable={fk.Nullable.ToString().ToLowerInvariant()}.");
+                    if (fk.Ref != null && fk.Ref != relation.Target)
+                        errors.Add($"'{entity.Name}.{fk.Name}': ref '{fk.Ref}' ile ilişki hedefi '{relation.Target}' farklı.");
                 }
+                fk.Ref ??= relation.Target;
                 relation.Required = !fk.Nullable;
 
                 if (relation.OnDelete == OnDeleteActions.SetNull && relation.Required == true)
@@ -192,6 +393,35 @@ namespace OzFw.ScribanCodeGen.Model
                 errors.Add($"'{entity.Name}.{group.Key}' için birden fazla ilişki tanımlanmış.");
             foreach (var group in entity.Relations.GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Key != null && g.Count() > 1))
                 errors.Add($"'{entity.Name}' içinde aynı navigation adı birden fazla: '{group.Key}'.");
+        }
+
+        private static void NormalizeUniqueAndUi(EntityModel entity, List<string> errors)
+        {
+            string? Resolve(string? name, string where)
+            {
+                var field = entity.Fields.FirstOrDefault(f => string.Equals(f.Name, name?.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (field == null)
+                    errors.Add($"'{entity.Name}' {where}: alan bulunamadı '{name}'.");
+                return field?.Name;
+            }
+
+            if (entity.Unique != null)
+            {
+                entity.Unique = entity.Unique
+                    .Select(u => string.Join("+", (u ?? "").Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Select(part => Resolve(part, "unique") ?? part)))
+                    .ToList();
+                foreach (var empty in entity.Unique.Where(u => u.Length == 0))
+                    errors.Add($"'{entity.Name}': boş unique tanımı.");
+                foreach (var group in entity.Unique.GroupBy(u => u, StringComparer.Ordinal).Where(g => g.Count() > 1))
+                    errors.Add($"'{entity.Name}': unique birden fazla tanımlanmış '{group.Key}'.");
+            }
+
+            if (entity.Ui != null)
+            {
+                entity.Ui.Display = entity.Ui.Display == null ? null : Resolve(entity.Ui.Display, "ui.display") ?? entity.Ui.Display;
+                entity.Ui.List = entity.Ui.List?.Select(c => Resolve(c, "ui.list") ?? c).ToList();
+            }
         }
     }
 }
