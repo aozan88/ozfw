@@ -36,7 +36,7 @@ public class ToolTests
     public void Komutlar_surum_yardim_ve_bilinmeyen_komut()
     {
         Assert.Equal((CodeGenCli.Ok, $"ozfw {ToolInfo.Version}\n"), (Ozfw("--version").Code, Ozfw("--version").Output.Replace("\r\n", "\n")));
-        Assert.Equal("0.6.0", ToolInfo.Version);
+        Assert.Equal("1.0.0", ToolInfo.Version);
 
         var help = Ozfw("help");
         Assert.Equal(CodeGenCli.Ok, help.Code);

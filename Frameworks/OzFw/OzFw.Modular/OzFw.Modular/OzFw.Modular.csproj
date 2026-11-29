@@ -6,6 +6,7 @@
     <IsPackable>true</IsPackable>
     <Version>$(OzFwVersion)</Version>
     <PackageId>OzFw.Modular</PackageId>
+    <Description>Modular core for ASP.NET Core: module contract and topology validation, per-module DbContext with unit of work, transactional outbox/inbox, permissions, JWT, ApiResponse envelope, per-module OpenAPI. The same module runs in a modular monolith or as a separate service.</Description>
   </PropertyGroup>
 
   <ItemGroup>

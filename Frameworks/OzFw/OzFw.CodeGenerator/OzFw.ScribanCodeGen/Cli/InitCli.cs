@@ -97,7 +97,7 @@ namespace OzFw.ScribanCodeGen.Cli
             output.WriteLine();
             output.WriteLine("Sonraki adımlar:");
             output.WriteLine("  ozfw gen                                                   # backend + ön yüz + host");
-            output.WriteLine($"  dotnet test Projects/backend/{ns}/{ns}.sln");
+            output.WriteLine($"  dotnet test --solution Projects/backend/{ns}/{ns}.sln");
             output.WriteLine($"  dotnet run --project Projects/backend/{ns}/Hosts/{ns}.Hosts.Api   # PostgreSQL: appsettings.Development.json");
             output.WriteLine($"  cd Projects/frontend/{ns} && npm install && npm run dev");
             if (!files.Any(f => f.Path == "nuget.config"))

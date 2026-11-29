@@ -6,6 +6,7 @@
     <IsPackable>true</IsPackable>
     <Version>$(OzFwVersion)</Version>
     <PackageId>OzFw.Modular.Testing</PackageId>
+    <Description>Architecture rules for OzFw modules: detects references to another module internals, domain to infrastructure dependencies and invalid Contracts dependencies.</Description>
   </PropertyGroup>
 
   <ItemGroup>

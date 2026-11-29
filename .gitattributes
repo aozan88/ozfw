@@ -61,3 +61,11 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+
+###############################################################################
+# Linux konteynerlerinde ve CI'da çalışan dosyalar LF kalmalı
+###############################################################################
+Dockerfile        text eol=lf
+*.dockerignore    text eol=lf
+*.sh              text eol=lf
+*.yml             text eol=lf

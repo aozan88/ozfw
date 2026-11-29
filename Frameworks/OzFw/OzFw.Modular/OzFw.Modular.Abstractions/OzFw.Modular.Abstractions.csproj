@@ -6,6 +6,7 @@
     <IsPackable>true</IsPackable>
     <Version>$(OzFwVersion)</Version>
     <PackageId>OzFw.Modular.Abstractions</PackageId>
+    <Description>Dependency-free building blocks for OzFw modules and their Contracts: entities and aggregate roots, Result/Error, integration events, paging and permission definitions.</Description>
   </PropertyGroup>
 
 </Project>

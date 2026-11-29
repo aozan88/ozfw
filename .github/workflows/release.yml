@@ -1,0 +1,68 @@
+name: Release
+
+# v<sürüm> etiketi (ör. v1.0.0) gönderildiğinde: testler, paketler, GitHub Release (paketler ekli) ve NuGet.org.
+# NuGet.org için depo ayarlarında NUGET_API_KEY gizli değişkeni tanımlı olmalı; yoksa NuGet adımı atlanır ve iş
+# sonradan yeniden çalıştırılabilir (--skip-duplicate).
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Tag matches OzFwVersion
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -q "<OzFwVersion>${version}</OzFwVersion>" Directory.Build.props \
+            || { echo "::error::Tag ${GITHUB_REF_NAME} does not match OzFwVersion in Directory.Build.props"; exit 1; }
+          test -f "docs/release-notes/${version}.md" \
+            || { echo "::error::docs/release-notes/${version}.md is missing"; exit 1; }
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: dotnet test --solution Projects/backend/USBS/USBS.sln -c Release
+
+      - name: Pack
+        run: |
+          for project in \
+            Frameworks/OzFw/OzFw.Modular/OzFw.Modular.Abstractions \
+            Frameworks/OzFw/OzFw.Modular/OzFw.Modular \
+            Frameworks/OzFw/OzFw.Modular/OzFw.Modular.Testing \
+            Frameworks/OzFw/OzFw.Modular/OzFw.Modular.RabbitMq \
+            Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen; do
+            dotnet pack "$project" -c Release -o artifacts
+          done
+          ls -l artifacts
+
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" artifacts/*.nupkg --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" artifacts/*.nupkg --title "OzFW ${VERSION}" --notes-file "docs/release-notes/${VERSION}.md"
+          fi
+
+      - name: Push to NuGet.org
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          if [ -z "$NUGET_API_KEY" ]; then
+            echo "::warning::NUGET_API_KEY is not set; skipping NuGet.org. Add the secret and re-run this job."
+            exit 0
+          fi
+          dotnet nuget push "artifacts/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

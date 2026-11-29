@@ -1,333 +1,179 @@
 # OzFW
 
-**.NET 10 (LTS) için modüler mikroservis altyapısı ve model tabanlı kod üretici.**
+[![CI](https://github.com/aozan88/ozfw/actions/workflows/ci.yml/badge.svg)](https://github.com/aozan88/ozfw/actions/workflows/ci.yml)
+[![NuGet](https://img.shields.io/nuget/v/OzFw.Tool?label=OzFw.Tool)](https://www.nuget.org/packages/OzFw.Tool)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-OzFW iki problemi birlikte çözmeyi hedefler:
+**A model-driven, modular backend framework for .NET 10.** You describe a business module in YAML; `ozfw` generates
+the module (REST API, EF Core, transactional outbox, permissions, tests) and the hosts that run it. A topology file
+decides whether the modules run together in one process (modular monolith) or as separate services (microservices).
+The module code is the same in both cases.
 
-1. **Altyapı seçimini koddan ayırmak.** Mesaj kuyruğu (RabbitMQ ya da Kafka), loglama (ELK, Graylog ya da
-   yalnızca konsol/OTLP), önbellek (Redis) ve veritabanı yapılandırmayla seçilir; servis kodu bunlardan habersizdir.
-2. **Tekrarlayan katman kodunu yazmamak.** Analiz ekibinden gelen veri modeli (JSON, CSV ya da dbdiagram/Mermaid
-   diyagramı) tek komutla PostgreSQL tablolarına (DDL) ve entity → EF eşlemesi → DTO → repository → servis →
-   validation → REST API zincirinin tamamına dönüşür.
-
-Sonuç: her bileşenin bir örneğinin bulunduğu, yeni servislerin üretilerek çoğaltıldığı bir mikroservis iskeleti.
-Repo içindeki **USBS** uygulaması bu altyapının örnek kullanımıdır.
-
-> **Durum:** Aktif geliştirme. Çekirdek katmanlar, kod üretici ve örnek modüller çalışır ve testlidir;
-> bazı bileşenler henüz iskelet halindedir (aşağıdaki tabloya bakın). AppHost'un tüm servisleri tek noktadan
-> yönetme modu yeniden tasarlanmayı bekliyor.
+> Türkçe: [docs/README.tr.md](docs/README.tr.md) · How to use: [docs/getting-started.md](docs/getting-started.md) ·
+> Generator reference (Turkish): [docs/codegen.md](docs/codegen.md)
 
 ---
 
-## İçindekiler
+## About this repository
 
-- [Hızlı başlangıç](#hızlı-başlangıç)
-- [Modelden servis üretmek](#modelden-servis-üretmek)
-- [Repo yapısı](#repo-yapısı)
-- [Framework bileşenleri](#framework-bileşenleri)
-- [Modüler çekirdek (OzFw.Modular)](#modüler-çekirdek-ozfwmodular)
-- [API sözleşmesi](#api-sözleşmesi)
-- [Altyapı seçimi](#altyapı-seçimi)
-- [Yol haritası](#yol-haritası)
+OzFW is backend-heavy by design. I keep it as a personal technical reference: it shows how I approach modular backend
+architecture, deployment-independent modules and model-driven code generation. The packages are published on NuGet and
+can be used directly in a new project.
 
----
+### History
 
-## Hızlı başlangıç
+**2025 (March–April): first version, built with a small team.** OzFW was the backend foundation of a national-scale
+public-sector project during its beta phase, at a point where the technology stack had not been decided yet. It gave the
+project three things:
 
-**Gereksinimler:** .NET 10 SDK (sürüm `global.json`'da), PostgreSQL (servisleri veriyle çalıştırmak için).
-RabbitMQ/Kafka, Redis ve ELK/Graylog isteğe bağlıdır.
+- **Flexibility:** the message broker, logging, cache and database were chosen by configuration, so infrastructure
+  could change as technology decisions settled, without touching service code.
+- **Standardization:** every service shared the same request/response contract, layer layout and filtering/paging
+  engine.
+- **Speed:** data models from the analysis team (JSON, CSV, dbdiagram, Mermaid) became DDL and complete service
+  layers with a single command.
 
-```bash
-git clone https://github.com/aozan88/ozfw.git
-cd ozfw/Projects/backend/USBS
-dotnet build USBS.sln
-dotnet test --solution USBS.sln
-```
+The classic layer from that period (`OzFw.BaseEssentials`, `OzFw.BaseInfrastructure`, `OzFw.ServiceBase`,
+`OzFw.ApiBase`, the event/logging/cache components, the Scriban-based generator and the `classic-usbs` pack) is still in
+the repository, with the team's commits in the git history. The project also had a frontend side; the teammate who
+built it has since published [BlueprintX](https://blueprintx.space/).
 
-Hedef çatı ve ortak derleme ayarları kökteki `Directory.Build.props`'ta, tüm paket sürümleri
-`Directory.Packages.props`'ta (merkezi paket yönetimi) tutulur; csproj'lar sürüm içermez. Testler xUnit v3 ile
-Microsoft.Testing.Platform üzerinde çalışır (`global.json` → `test.runner`).
-
-Her API kendi profiliyle bağımsız çalışır:
-
-```bash
-cd USBS.Services/Ornek/USBS.Ornek.API
-dotnet run --launch-profile Ornek.API-Development
-# API arayüzü (Scalar): https://localhost:24300/scalar
-# OpenAPI dokümanı:     https://localhost:24300/openapi/v1.json
-```
-
-Bağlantı dizesi `appsettings.Development.json` içindeki `ConnectionStrings:DefaultConnection` anahtarındadır.
-Gerçek şifreleri repoya yazmayın; `dotnet user-secrets` ya da ortam değişkeni (`ConnectionStrings__DefaultConnection`) kullanın.
-
-| Servis | Profil | Port (HTTPS) |
-|---|---|---|
-| Ortak.API | `Ortak.API-Development` | 24100 |
-| Sistem.API | `Sistem.API-Development` | 24200 |
-| Ornek.API (üretilmiş) | `Ornek.API-Development` | 24300 |
+**2026: modernization.** I moved the project to .NET 10 LTS and rebuilt it around deployment-independent modules: the
+modular core (`OzFw.Modular`), module/frontend/host generation from YAML, the microservice topology (Contracts HTTP
+clients, RabbitMQ, YARP gateway, docker-compose), the `ozfw` tool and the NuGet packages. I used an AI-assisted
+development tool (Claude Code) as a pair programmer for this work; the architecture, scope decisions and acceptance
+testing are mine. Those commits are marked with a co-author line in the git history.
 
 ---
 
-## Modelden servis üretmek
+## What it does
 
-Kod üretici `Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen` altındadır. Ayrıntılı belge: [docs/codegen.md](docs/codegen.md).
-
-**Başka bir çözümde (ozfw aracı).** Üretici `OzFw.Tool` adlı bir `dotnet tool`'dur; üretilen kod `OzFw.Modular*` NuGet
-paketlerine bağlanır (paketleme: [docs/codegen.md](docs/codegen.md#araç-ozfw-ve-paketler)). Boş bir klasörden çalışan
-bir çözüme dört komut:
-
-```bash
-ozfw init --namespace Erp --module Satis      # topoloji, örnek model, global.json, Directory.*.props, sln
-ozfw gen                                      # modüller (backend + ön yüz) + host
-dotnet test --solution Projects/backend/Erp/Erp.sln
-dotnet run --project Projects/backend/Erp/Hosts/Erp.Hosts.Api
+```yaml
+# samples/modular/stok.yaml (excerpt)
+module: Stok
+pack: modular-rest
+dependsOn: [Organizasyon]
+aggregates:
+  - name: MalzemeFisi          # a document: header + lines, state machine, numbering
+    kind: belge
+    numbering: { series: MF, dateField: tarih }
+    fields:
+      tarih: date!
+      depoId: ref(Organizasyon.Depo)!   # validated across modules (in-process or over HTTP)
+    lines:
+      name: MalzemeFisiSatiri
+      fields: { stokKartiId: ref(StokKarti)!, miktar: "decimal(18,4)!" }
+    states: [Taslak, Onayli, Iptal]
+    commands:
+      - onayla: { from: Taslak, to: Onayli, raises: MalzemeFisiOnaylandi }   # event via outbox
 ```
 
-Bu repo içinde aşağıdaki örneklerde araç yerine `dotnet run --project .../OzFw.ScribanCodeGen --` kullanılır.
+From a model like this the generator produces:
 
-**1. Modeli yazın** (ya da analiz ekibinin diyagramını/CSV'sini olduğu gibi kullanın). Aynı modelin dört biçimi
-[`samples/codegen/`](samples/codegen) altında; dördü birebir aynı çıktıyı verir.
-
-```dbml
-// module: Ornek
-Table ornek.urun {
-  id uuid [pk]
-  ad varchar(150) [not null, note: 'Ürün adı']
-  fiyat decimal(18,2) [not null]
-  stok int
-  kategori_id uuid [not null, ref: > ornek.kategori.id]
-}
-```
-
-**2. Üretin** (repo kökünden):
-
-```bash
-dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --model samples/codegen/ornek.dbml --dry-run
-dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --model samples/codegen/ornek.dbml
-```
-
-**3. Çıktı:**
-
-- `sql/<modul>/_all.sql` — bağımlılık sırasıyla tablolar, FK'ler, index'ler, açıklamalar. Migration yok:
-  script review edilip veritabanına uygulanır; birden çok kez çalıştırılabilir.
-- `Projects/backend/USBS/...` — entity, EF eşlemesi, DTO, repository, servis, validation, controller, DI kayıtları
-  ve ilk çalıştırmada modülün API/Application/Data projeleri (sln'e eklenir).
-
-`*.g.cs` dosyaları her üretimde yenilenir; tüm sınıflar `partial` olduğundan özel iş kuralları ayrı dosyalara
-yazılır ve korunur. Testler, EF'in beklediği şemanın üretilen SQL ile kolon/tip/kısıt bazında aynı olduğunu doğrular.
-
-**Modüler modül (OzFw.Modular).** Aynı üretici `modular-rest` paketiyle, YAML modülden topolojiden bağımsız bir modül
-üretir: tanım (CRUD), belge (başlık + satır, durum makinesi, `onayla`/`iptal` gibi komutlar, outbox'a olay) ve defter
-(yalnızca ekleme, ters kayıt, bakiye projeksiyonları) aggregate'leri; belge numara serisi, olay tüketicileri (inbox ile
-idempotent), Contracts sorguları, izinler, modüller arası referans doğrulaması, `dotnet ef` için design-time factory,
-Contracts ve mimari test projesi.
-
-```bash
-dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --model samples/modular/stok.yaml
-dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --model samples/modular/stok.yaml --check   # CI
-```
-
-Çıktı `Projects/backend/USBS/Modules/Stok/`; paketler, YAML yazımı ve kancalar için [docs/codegen.md](docs/codegen.md).
-
-**Ön yüz.** Modelde `frontend: react-prime` varsa aynı komut React + PrimeReact ön yüzünü de üretir
-(`Projects/frontend/USBS/`): modelden TS tipleri ve API istemcisi, tanım/belge/defter/projeksiyon sayfaları (liste, form,
-satır tablosu, durum rozeti, komut düğmeleri, ters kayıt), lookup'lar, menü, route'lar ve testler.
-
-```bash
-cd Projects/frontend/USBS && npm install && npm run dev    # /api → OZFW_API (varsayılan http://localhost:5000)
-```
-
-**Tüm çözüm tek komutla (topoloji).** `ozfw.topology.yaml` modelleri ve hangi host'un hangi modülleri taşıdığını söyler;
-`--topology` tüm modülleri (backend + ön yüz) ve host projelerini üretir. Host geliştirmede tüm izinleri veren geçici bir
-kimlik (`POST /api/dev/token`) ve migration'sız tablo kurulumu ile hemen çalışır:
-
-```bash
-dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --topology samples/modular/ozfw.topology.yaml
-dotnet run --project Projects/backend/USBS/Hosts/USBS.Hosts.Api        # PostgreSQL: appsettings.Development.json
-```
-
-**Var olan veritabanından başlamak.** `import --from-db` PostgreSQL şemasını okuyup şema başına taslak YAML yazar
-(tanım/belge/defter tahmini, satır tabloları, numara serisi, projeksiyonlar, referanslar; gözden geçirilecek noktalar
-yorum olarak). Taslak gözden geçirildikten sonra yukarıdaki gibi üretilir:
-
-```bash
-dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- import --from-db env:OZFW_DB --out model/
-```
-
----
-
-## Repo yapısı
-
-```
-Frameworks/OzFw/                Yeniden kullanılabilir framework (NuGet'e çıkarılabilir katman)
-  OzFw.BaseEssentials/            İstek/yanıt modelleri, filtre motoru (ApplyQuery), yardımcılar
-  OzFw.BaseInfrastructure/        GenericRepository, soft-delete, audit'li DbContext
-  OzFw.ServiceBase/               BaseService (Mapster'lı CRUD), RuleSet validation
-  OzFw.ApiBase/                   BaseController (8 standart POST uç)
-  OzFw.EventManagement/           IEventBus + RabbitMQ / Kafka
-  OzFw.Logging/                   Serilog, ELK, Graylog
-  OzFw.Caching/                   IKonCache + Redis
-  OzFw.CodeGenerator/             Model → şablon paketleri (Packs/classic-usbs, Packs/modular-rest, Packs/react-prime)
-  ...                             Notification, FileManagement, Localization, Configuration (iskelet)
-Projects/backend/USBS/          Örnek uygulama
-  USBS.Common/                    Ortak domain (entity'ler) ve altyapı
-  USBS.Common.Dtos/               DTO'lar
-  USBS.Components/                Framework bileşenlerinin uygulamaya bağlanması (provider'lar)
-  USBS.ServiceDefaults/           Ortak kayıtlar: loglama, olay altyapısı, cache, OpenTelemetry
-  USBS.Services/<Modül>/          Her modül: .API / .Application / .Data
-    Ortak, Sistem                   Elle yazılmış örnekler
-    Ornek                           Modelden üretilmiş örnek (classic-usbs)
-  Modules/<Modül>/                Modüler modüller: <Kök>.Modules.<M> / .Contracts / .Tests
-    Organizasyon, Stok              samples/modular/*.yaml modellerinden üretilmiş örnekler (modular-rest)
-  Hosts/USBS.Hosts.Api/           samples/modular/ozfw.topology.yaml'dan üretilmiş modüler monolit host'u
-  USBS.AppHost/                   Servisleri tek noktadan çalıştırma (yeniden tasarlanacak)
-  USBS.Tests/                     Framework, kod üretici ve EF/DDL tutarlılık testleri
-Projects/frontend/USBS/         Modüllerden üretilmiş ön yüz (react-prime; React + PrimeReact + TanStack)
-docs/                           Kod üretici belgesi ve model şeması
-samples/codegen/                Aynı modelin JSON / CSV / DBML / Mermaid biçimleri
-samples/modular/                Modüler modül modelleri (YAML)
-.ozfw/manifest.json             Üretilmiş dosyaların özetleri (elle değişiklik tespiti, --check)
-sql/                            Üretilmiş DDL script'leri
-```
-
-Her modül aynı katman düzenini izler:
-
-```
-<Modül>.API            Controllers (BaseController), Program, Extensions
-<Modül>.Application    Business (servisler), Contract (repository arayüzleri), Validations, Mappings, Registration
-<Modül>.Data           Persistence (DbContext, EF eşlemeleri), Repositories, Registration
-```
-
----
-
-## Framework bileşenleri
-
-| Bileşen | Durum | Açıklama |
-|---|---|---|
-| `OzFwBaseModels` | ✅ | `BaseRequestDto<T>`, `BaseResponseDto<T>`, `BaseGetByIdDto`, filtre/sıralama modelleri, `DurumEnum`, `[DtoField]` / `[EntityField]` |
-| `OzFwBaseHelpers` | ✅ | `ApplyQuery`: iç içe and/or filtre ağacı, koleksiyonlarda Any/All, `in` / `between` / `isnull`, çoklu sıralama, sayfalama; EF'te parametreli sorgu üretir |
-| `OzFwBaseInfrastructure` | ✅ | `GenericRepository<T>` (filtreli listeleme, toplu ekle/güncelle/sil), `ISoftDeletable` ile soft-delete, oluşturan/değiştiren bilgisini dolduran `OzFwDbContext` |
-| `OzFw.ServiceBase` | ✅ | `BaseService<TEntity, TDto>`: tüm CRUD hazır, override ile özelleştirilir; RuleSet'li istek validation'ları |
-| `OzFw.ApiBase` | ✅ | `BaseController`: getById, getAll, create, manyCreate, update, manyUpdate, deleteByFilter, delete; `AddOzFwControllers()` |
-| `OzFw.CodeGenerator` | ✅ | YAML / JSON / CSV / DBML / Mermaid → şablon paketleri: `classic-usbs` (PostgreSQL DDL + USBS katmanları), `modular-rest` (OzFw.Modular modülü: tanım/belge/defter), `react-prime` (React + PrimeReact ön yüzü); manifest + `--check`; `import --from-db` (PostgreSQL → taslak YAML) |
-| `OzFw.EventManagement` | ✅ | `IEventBus`; RabbitMQ ve Kafka uygulamaları |
-| `OzFw.Logging` | ✅ | Serilog yapılandırması, Elasticsearch (isteğe bağlı), Graylog |
-| `OzFw.Caching` | ✅ | `IKonCache`, Redis uygulaması |
-| `OzFw.Modular.Abstractions` | ✅ | Bağımlılıksız: `Entity`/`AggregateRoot`/`AuditableAggregateRoot`, `ISoftDeletable`, `Result`/`Error`, `IIntegrationEvent`, `IUnitOfWork`, sayfalama, `PermissionDefinition`. Modüllerin Contracts projeleri yalnızca buna bağlanır |
-| `OzFw.Modular` | ✅ | Modüler çekirdek: `IOzFwModule` + topoloji doğrulaması, modül route öneki ve açık/kapalı filtresi, modül başına OpenAPI; `ModuleDbContext` (şema, iş birimi, soft-delete) + outbox/inbox + takılabilir `IOutboxDispatcher`; JWT + `[HasPermission]`; `ApiResponse<T>` zarfı (bkz. [Modüler çekirdek](#modüler-çekirdek-ozfwmodular)) |
-| `OzFw.Modular.Testing` | ✅ | Modül sınırı kuralları (başka modülün iç assembly/namespace'i, domain → altyapı, Contracts bağımlılıkları) |
-| `OzFw.Notification` | 🚧 | Mail, SMS, SignalR — yalnızca ayar sınıfları |
-| `OzFw.FileManagement`, `OzFw.Localization`, `OzFw.Configuration` | 🚧 | İskelet |
-| `OzFw.Security`, `OzFw.Reporting`, `OzFw.Containerization` | 📝 | Planlandı |
-
----
-
-## Modüler çekirdek (OzFw.Modular)
-
-Modül bir kütüphanedir, host bir dağıtım kararıdır: aynı modül tek süreçte (modüler monolit) ya da ayrı serviste
-çalışır, kod değişmez. Çekirdek justERP'nin BuildingBlocks'undan hasat edildi
-([fizibilite §3](docs/fizibilite-moduler-uretim.md#3-hedef-topoloji-bağımsız-modül)).
-
-```csharp
-public sealed class StokModule : IOzFwModule
-{
-    public string Name => "Stok";
-    public string Schema => "stok";
-    public string? RoutePrefix => "api/stok";              // internal controller'lar ve minimal uçlar bu önekle
-    public IReadOnlyList<string> DependsOn => ["Organizasyon"];
-
-    public void Register(IServiceCollection services, IConfiguration configuration)
-    {
-        services.AddModuleDbContext<StokDbContext>(this);  // ConnectionStrings:Stok → yoksa ConnectionStrings:Default
-        services.AddIntegrationEventHandler<SiparisOnaylandi, StokRezervasyonu>();
-        services.AddPermissionDefinitions(StokPermissions.All);
-    }
-
-    public Task InitializeAsync(IServiceProvider sp, CancellationToken ct) => sp.MigrateModuleAsync<StokDbContext>(ct);
-}
-
-// Host (Program.cs): modül listesi açık; topoloji geçersizse (eksik/döngüsel bağımlılık, yinelenen şema) başlamaz.
-IOzFwModule[] modules = [new OrganizasyonModule(), new StokModule()];
-builder.Services.AddOzFwModularWeb().AddOzFwSecurity(builder.Configuration).AddOzFwModuleOpenApi(modules);
-builder.AddOzFwModules(modules);
-var app = builder.Build();
-app.UseExceptionHandler(); app.UseAuthentication(); app.UseAuthorization();
-app.MapOzFwModules();   // controller'lar + modül uçları
-app.MapOpenApi();       // /openapi/stok.json, /openapi/organizasyon.json
-await app.InitializeOzFwModulesAsync();   // bağımlılık sırasıyla migration + seed
-```
-
-- **İş birimi + outbox:** komut değişiklikleri ve `db.AddIntegrationEvent(...)` tek `SaveChangesAsync`'te yazılır;
-  `OutboxProcessor` olayları `IOutboxDispatcher`'a verir. Varsayılan süreç içi dağıtıcıdır (işleyici başına
-  tekrar-çalışmaz takibi, üstel geri çekilme); ayrı servislerde `UseOutboxDispatcher<T>()` ile broker dağıtıcısı takılır.
-- **İdempotent tüketici:** `if (!await db.TryBeginInboxAsync(e, nameof(Isleyici), ct)) return;`
-- **İzinler:** `[HasPermission("stok.fis.onay")]`; kullanıcı izinlerini `IUserPermissionProvider` (kimlik modülü) verir.
-- **Mimari testler:** `ModuleArchitectureRules` her modül için sınır ihlallerini listeler.
-
----
-
-## API sözleşmesi
-
-Tüm uçlar `POST api/<Entity>/<işlem>` biçimindedir ve aynı zarfı kullanır.
-
-**Listeleme** — `POST api/Urun/getAll`
-
-```json
-{
-  "clientId": "5f0c...",
-  "page": 1,
-  "size": 20,
-  "filter": {
-    "logic": "and",
-    "filters": [
-      { "field": "fiyat", "operator": "gte", "value": 100 },
-      { "logic": "or", "filters": [
-          { "field": "ad", "operator": "contains", "value": "elma" },
-          { "field": "kategori.ad", "operator": "eq", "value": "Meyve" } ] }
-    ]
-  },
-  "sort": [ { "field": "ad", "dir": "ASC" } ]
-}
-```
-
-Operatörler: `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, `contains`, `doesnotcontain`, `startswith`, `endswith`,
-`in`, `between`, `isnull`, `isnotnull`. Metin karşılaştırmaları büyük/küçük harf duyarsızdır. `size: -1` tüm kayıtları döner.
-
-**Ekleme / güncelleme** — `POST api/Urun/create`, `.../update`: `{ "clientId": "...", "payload": { ... } }`
-**Tekil / silme** — `POST api/Urun/getById`, `.../delete`: `{ "clientId": "...", "payload": "<id>" }`
-
-**Yanıt**
-
-```json
-{ "isSuccess": true, "mesaj": "", "pageNumber": 1, "size": 20, "count": 20,
-  "totalRecordCount": 134, "totalTableCount": 900, "objectValue": [ ... ] }
-```
-
-Doğrulama hataları `400` ile `fieldNames` listesinde döner (ör. `"Payload.Ad: 'Ad' boş olmamalı."`); silme
-işlemleri soft-delete'tir (`durum = -1`) ve silinmiş kayıtlar sorgulara gelmez.
-
----
-
-## Altyapı seçimi
-
-| Konu | Nasıl seçilir |
+| Layer | Output |
 |---|---|
-| Olay altyapısı | `EventBus:Provider` = `inmemory` (varsayılan, broker gerektirmez) / `rabbitmq` / `kafka` / `none`. Ayarlar `RabbitMqEventBus` / `KafkaEventBus` bölümlerinde. Servisler yalnızca `IEventBus`'a bağlıdır (`AddOzFwEventBus`) |
-| Önbellek | `Cache:Provider` = `memory` (varsayılan) / `redis` (`Redis:ConnectionString`). Servisler `IKonCache`'e bağlıdır (`AddOzFwCache`) |
-| Loglama | `Logging:Provider` = `graylog` (varsayılan) / `elk` / `none`. `ElasticConfiguration:Uri` boşsa Elasticsearch'e yazılmaz |
-| Veritabanı | `ConnectionStrings:DefaultConnection` (PostgreSQL, Npgsql) |
-| Gözlemlenebilirlik | Her API `AddServiceDefaults()` çağırır: OpenTelemetry (trace/metric/log), health check, service discovery, HTTP resilience. `OTEL_EXPORTER_OTLP_ENDPOINT` verilirse OTLP'ye aktarır. Development'ta `/health` ve `/alive` uçları açıktır |
+| Module | Aggregates for three kinds: `tanim` (master data, CRUD), `belge` (document with lines, states, commands, numbering), `defter` (append-only ledger with reversals and balance projections); DTOs, validators, services, REST controllers with an `ApiResponse<T>` envelope; per-module schema and DbContext; integration events through a transactional outbox, idempotent consumers through an inbox; permissions; cross-module reference validation; Contracts project and architecture tests |
+| Host | ASP.NET Core host per topology entry: JWT and permissions, per-module OpenAPI (`/openapi/<module>.json`, Scalar UI), health checks, dependency-ordered initialization, development identity |
+| Microservices | Contracts HTTP clients for dependencies in another host, service-to-service endpoints, RabbitMQ transport, YARP gateway, docker-compose |
+| Frontend | React + PrimeReact + TanStack app: typed API client from the same model, list/form/document/ledger pages, search and filters, login, menus by permission |
 
-> Kafka ve Redis uygulamaları şu an iskelet düzeyindedir (gerçek istemci bağlantısı yok); RabbitMQ gerçek istemcidir.
-> Ayrıntı ve yol haritası: [docs/apphost-analiz.md](docs/apphost-analiz.md).
+Generated `*.g.cs` / `*.gen.ts` files are rewritten on every run; extension points are partial classes and one-time
+scaffold files that the generator never overwrites. A manifest detects hand-edited generated files, and `ozfw check`
+fails CI when the generated code is out of date.
+
+### One codebase, two topologies
+
+```yaml
+# ozfw.topology.yaml: modular monolith
+namespace: USBS
+models: [organizasyon.yaml, stok.yaml]
+hosts:
+  - { name: Api, port: 5000, modules: [Organizasyon, Stok] }
+```
+
+```yaml
+# ozfw.topology.mikroservis.yaml: the same modules as microservices
+namespace: USBS
+models: [organizasyon.yaml, stok.yaml]
+transport: rabbitmq
+gateway: { port: 5000 }
+hosts:
+  - { name: OrganizasyonApi, port: 5001, modules: [Organizasyon] }
+  - { name: StokApi,         port: 5002, modules: [Stok] }
+```
+
+In the second topology, `Stok` validates `ref(Organizasyon.Depo)` through a generated HTTP client instead of an
+in-process validator, events published from the outbox travel over RabbitMQ (publisher confirms, per-service queue,
+retry and dead-letter queue), and the frontend talks to the YARP gateway on a single address. The user's token is
+forwarded between services; background work uses a short-lived service token.
 
 ---
 
-## Yol haritası
+## Quick start
 
-- **AppHost / tek noktadan yönetim:** hazır altyapıya (DB, kuyruk, cache, log) tek bir yapılandırmayla bağlanıp
-  modelden üretilen servisleri birlikte ayağa kaldırma ve dağıtım çıktısı (docker-compose/Kubernetes) üretme.
-- Olay altyapısı ve loglama için tek bir `Provider` ayarıyla seçim; consumer/worker örnekleri.
-- Gizli bilgilerin (bağlantı dizeleri) user-secrets / ortam değişkenlerine taşınması.
-- Kod üretici: Geometry alanlar, ters navigation'lar, benzersizlik index'leri, draw.io girdisi.
-- Security (Keycloak/JWT), raporlama ve dosya yönetimi bileşenleri.
+Requirements: .NET 10 SDK and PostgreSQL. Node.js is needed for the frontend, RabbitMQ only for the microservice
+topology.
+
+```bash
+dotnet tool install --global OzFw.Tool
+mkdir erp && cd erp
+ozfw init --namespace Erp --module Satis    # topology, sample model, global.json, Directory.*.props, solution
+ozfw gen                                    # modules (backend + frontend) and hosts
+dotnet test --solution Projects/backend/Erp/Erp.sln
+dotnet run --project Projects/backend/Erp/Hosts/Erp.Hosts.Api   # http://localhost:5000/scalar
+```
+
+A step-by-step guide (writing a model, extending generated code, starting from an existing database, splitting into
+microservices) is in [docs/getting-started.md](docs/getting-started.md).
+
+To work on this repository itself:
+
+```bash
+git clone https://github.com/aozan88/ozfw.git && cd ozfw
+dotnet build Projects/backend/USBS/USBS.sln
+dotnet test --solution Projects/backend/USBS/USBS.sln
+dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --topology samples/modular/ozfw.topology.yaml --check
+```
+
+## Packages
+
+| Package | Purpose |
+|---|---|
+| [`OzFw.Tool`](https://www.nuget.org/packages/OzFw.Tool) | The `ozfw` command: `init`, `gen`, `check`, `import --from-db`, `parola-ozeti` |
+| [`OzFw.Modular`](https://www.nuget.org/packages/OzFw.Modular) | Modular core: `IOzFwModule` and topology validation, `ModuleDbContext` (schema, unit of work, soft delete), outbox/inbox, JWT and `[HasPermission]`, per-module OpenAPI |
+| [`OzFw.Modular.Abstractions`](https://www.nuget.org/packages/OzFw.Modular.Abstractions) | Dependency-free building blocks for modules and Contracts |
+| [`OzFw.Modular.Testing`](https://www.nuget.org/packages/OzFw.Modular.Testing) | Architecture rules for module boundaries |
+| [`OzFw.Modular.RabbitMq`](https://www.nuget.org/packages/OzFw.Modular.RabbitMq) | RabbitMQ transport for microservice topologies |
+
+All packages share one version. The classic 2025 layer is kept in the repository as source and is not published.
+
+## Repository layout
+
+```
+Frameworks/OzFw/
+  OzFw.Modular/            Modular core, abstractions, testing rules, RabbitMQ transport (published)
+  OzFw.CodeGenerator/      ozfw tool and template packs: modular-rest, modular-host, react-prime, classic-usbs
+  OzFw.Base*, ...          Classic 2025 layer: request/response models, filter engine, repositories, base services
+Projects/backend/USBS/     Sample solution generated from samples/modular (modules, monolith host, two services,
+                           gateway, HTTP client, deploy/) plus the classic sample services and the tests
+Projects/frontend/USBS/    Frontend generated from the same models
+samples/                   Module models (YAML), topologies, classic input formats (JSON, CSV, DBML, Mermaid)
+docs/                      Getting started, generator reference, design notes
+```
+
+## Status and scope
+
+Version 1.0.0. The modular core, the generator and both topologies are covered by tests (unit, architecture,
+generator snapshot, EF and SQL consistency, PostgreSQL and RabbitMQ integration) and were run end to end. Known gaps:
+no retry or circuit-breaker policies on the generated HTTP clients yet, Kafka transport and Kubernetes output are not
+implemented, and some classic components (Kafka, Redis, notification, file management) are skeletons. Model keywords and
+generated identifiers are Turkish, because the original project was Turkish.
+
+## Acknowledgements
+
+Thanks to the 2025 team who built the first version with me, and to the teammate behind the frontend side, now
+[BlueprintX](https://blueprintx.space/).
+
+## License
+
+[MIT](LICENSE)
