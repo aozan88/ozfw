@@ -7,7 +7,7 @@
     <ToolCommandName>ozfw</ToolCommandName>
     <PackageId>OzFw.Tool</PackageId>
     <Version>$(OzFwVersion)</Version>
-    <Description>OzFW: domain modelinden modüler backend (OzFw.Modular), React ön yüzü ve host üretimi; veritabanından taslak model.</Description>
+    <Description>ozfw: model-driven generator for OzFw.Modular backends. Generates modules (REST, EF Core, outbox, permissions, tests), hosts for a modular monolith or microservices (HTTP clients, RabbitMQ, YARP gateway, docker-compose), a React frontend, and draft models from an existing PostgreSQL database.</Description>
   </PropertyGroup>
 
   <ItemGroup>

@@ -6,7 +6,7 @@ seçilen **şablon paketinin** kurallarıyla doğrular ve paketin tanımladığ�
 | Paket | Çıktı | Desteklenen |
 |---|---|---|
 | `classic-usbs` (varsayılan) | USBS düzeni: entity/DTO ortak projelerde, modül başına API/Application/Data, `BaseService` + `BaseController`, **SQL DDL** (DB-first) | `kind: tanim` |
-| `modular-rest` | [OzFw.Modular](../README.md#modüler-çekirdek-ozfwmodular) modülü: `IOzFwModule`, kendi şeması ve `ModuleDbContext`'i, REST + `ApiResponse<T>`, izinler, outbox ile olay yayını, Contracts ve mimari test projesi (code-first) | `tanim`, `belge`, `defter`, modüller arası `ref` |
+| `modular-rest` | [OzFw.Modular](README.tr.md#modüler-çekirdek-ozfwmodular) modülü: `IOzFwModule`, kendi şeması ve `ModuleDbContext`'i, REST + `ApiResponse<T>`, izinler, outbox ile olay yayını, Contracts ve mimari test projesi (code-first) | `tanim`, `belge`, `defter`, modüller arası `ref` |
 | `react-prime` (ön yüz) | React + PrimeReact + TanStack ön yüzü: modelden TS tipleri ve API istemcisi, kind'a göre liste/form/belge/defter/projeksiyon sayfaları, menü, route'lar, testler. modular-rest uçlarıyla konuşur; modelde `frontend: react-prime` ile backend'le birlikte üretilir | modular-rest modelleri |
 
 Örnekler:

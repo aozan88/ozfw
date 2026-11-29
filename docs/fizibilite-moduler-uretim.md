@@ -417,7 +417,7 @@ ertelendi (§8'deki "mikroservis bedava sanılması" riski); sıradaki Aşama 6 
 
 **Aşama 6a (paketleme) uygulandı (`feature/ozfw-tool`, 29 Kasım 2026):** üretici `OzFw.Tool` (`dotnet tool`, komut
 `ozfw`): `init`, `gen`, `check`, `import`, `--version`; `gen`/`check` topolojiyi kökte ya da `model/` altında kendisi
-bulur. `OzFw.Modular.Abstractions`, `OzFw.Modular`, `OzFw.Modular.Testing` NuGet paketi (ortak `OzFwVersion` 0.6.0).
+bulur. `OzFw.Modular.Abstractions`, `OzFw.Modular`, `OzFw.Modular.Testing` NuGet paketi (ortak `OzFwVersion`).
 Üretilen projeler OzFW'ye repo içinde göreli proje referansıyla, dışında paket referansıyla bağlanır (`--framework auto`);
 paket sürümleri merkezi paket yönetiminden, eksikleri `gen` bildirir. `ozfw init` yeni çözümün `global.json`,
 `Directory.Build.props`, `Directory.Packages.props` (aracın derlendiği sürümlerle), sln, topoloji ve örnek modelini yazar.
