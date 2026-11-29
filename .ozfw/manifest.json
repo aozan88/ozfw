@@ -13,7 +13,22 @@
       "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon/Infrastructure/Configurations/DepoConfiguration.g.cs": "b8648e96961b2a4f52b9d300c8e37511b91b3e5502894278b735cb9eb491d061",
       "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon/Infrastructure/OrganizasyonDbContext.g.cs": "e7b0b4a615101e62adb78a77a671d3bbb3b945eb73e96451ab4c90a9b044e513",
       "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon/Infrastructure/OrganizasyonReferenceValidator.g.cs": "f914da80dc3c518862d69c0b50e119e99f5d39740d8164e4c1332d3a555e4d03",
-      "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon/OrganizasyonModule.g.cs": "01ca89ac24acff179b8a262262753681bc292fb1105889f809e985cbfe7d5f00"
+      "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon/OrganizasyonModule.g.cs": "01ca89ac24acff179b8a262262753681bc292fb1105889f809e985cbfe7d5f00",
+      "Projects/frontend/USBS/src/moduller/organizasyon/api.gen.ts": "c17ebb0909ad63ea98c2e5a37d763bb7137ecf697aed17f76a71bbac67dea583",
+      "Projects/frontend/USBS/src/moduller/organizasyon/DepoSayfasi.gen.tsx": "5dcc5830cfa753653b51e698467b5026be1c09e0750223a257552cb4e49d9352",
+      "Projects/frontend/USBS/src/moduller/organizasyon/menu.gen.ts": "a10a92eec7cbf93c3ae362d771e8e08bf3c7b3ac31a8bb023df116da119ac5a7",
+      "Projects/frontend/USBS/src/moduller/organizasyon/sayfalar.gen.test.tsx": "e3afe28e01a22ccc34f541400b2e97500a6528ba51e8bf7c79754f1a6f119261",
+      "Projects/frontend/USBS/src/ozfw/alanlar.gen.tsx": "77abd8e0865cb333cb86cb218796a4fb42445100d822eabbd0a00a6c2f56ba02",
+      "Projects/frontend/USBS/src/ozfw/api.gen.ts": "7aa3812a48b2f88e2db78819bc8836029e49d1387ad292f92bb799f977e28940",
+      "Projects/frontend/USBS/src/ozfw/bicim.gen.ts": "a3eb0652634dcc02da414906e54f2667b0171100a65ef5017fbd953975bc2004",
+      "Projects/frontend/USBS/src/ozfw/bildirim.gen.tsx": "49d73b479b39af5b0ba1c97bc864530cb3c615d846dd801648fa29c9b8b12a2b",
+      "Projects/frontend/USBS/src/ozfw/menu.gen.ts": "4d1453aa6cb712a5ad189ba78cf46ba77209d09e96a3a352a4a7c8a04f3bbe4a",
+      "Projects/frontend/USBS/src/ozfw/oturum.gen.ts": "f62392f822af4f2b687bcf2eac96d3a1e45a2bfe6076ba66b69c249b37a6772c",
+      "Projects/frontend/USBS/src/ozfw/ozfw.gen.test.tsx": "a5bb46404d9876f1e048b6b3cbfcfe0618523aa4d8079a7ca654103e9060ff15",
+      "Projects/frontend/USBS/src/ozfw/sayfalar.gen.tsx": "fd452bad2337a7a76bcc165480f29d33dc05406a188e8a0bf763a0686ecefd83",
+      "Projects/frontend/USBS/src/ozfw/sorgu.gen.ts": "748d3a86f23a6f294ea692afc0b1de7f5b25eb86de4c05b3d4a62e6130b0adfa",
+      "Projects/frontend/USBS/src/ozfw/test.gen.tsx": "af281da01b0d19b1abd1bcffb5ecea2f31aac6293f59eb6fd272281674277af0",
+      "Projects/frontend/USBS/src/ozfw/yerel.gen.ts": "bf13fed80b95d9a6042f3f028bc011c89fd0c4d6eae8f03cbbb542d1bd54ab62"
     },
     "USBS.Ornek": {
       "Projects/backend/USBS/USBS.Common.Dtos/OrnekDtos/KategoriDto.g.cs": "fc0c3106cccf0b03e4eb42af8f92773ee2de09d60d0f830b3fa858473b140e30",
@@ -78,7 +93,26 @@
       "Projects/backend/USBS/Modules/Stok/USBS.Modules.Stok/Infrastructure/Configurations/StokKartiConfiguration.g.cs": "4d77f446314bcb1ad612b493592fc15f6073d4d5a4d492f6b1896240a67b2505",
       "Projects/backend/USBS/Modules/Stok/USBS.Modules.Stok/Infrastructure/StokDbContext.g.cs": "0dd2c4f825071175d39709939316ae05f5f5ecc44591f5b04394ee4e34c4309a",
       "Projects/backend/USBS/Modules/Stok/USBS.Modules.Stok/Infrastructure/StokReferenceValidator.g.cs": "f0555720b841d4a7ce0c71499741516234c4085965ff653da504cf61148adefb",
-      "Projects/backend/USBS/Modules/Stok/USBS.Modules.Stok/StokModule.g.cs": "0d89229d38a3e7af235589c50f1d817d9fffb931dbef544267c56e3392d6aea2"
+      "Projects/backend/USBS/Modules/Stok/USBS.Modules.Stok/StokModule.g.cs": "0d89229d38a3e7af235589c50f1d817d9fffb931dbef544267c56e3392d6aea2",
+      "Projects/frontend/USBS/src/moduller/stok/api.gen.ts": "f5f74100e432c5b6d029f4c9ff7b04e22ab5f93094b7a8a2cf38536d55aa8468",
+      "Projects/frontend/USBS/src/moduller/stok/BirimSayfasi.gen.tsx": "b51fe3c3dbca7a1119ed0ffe6e5019490d0fb09d3d5eed913c5f6dd8201abbf1",
+      "Projects/frontend/USBS/src/moduller/stok/MalzemeFisiSayfasi.gen.tsx": "b5578e35fe713284b1370fb0be50d35278e167178950be234bb53b30d4a1156f",
+      "Projects/frontend/USBS/src/moduller/stok/menu.gen.ts": "0cfcb587275412e844160fb3d7fcfb383878e728541a363f43569623947cc83a",
+      "Projects/frontend/USBS/src/moduller/stok/sayfalar.gen.test.tsx": "9b5c94f91fc7bfb0d6200458254199ae626827682da406472b5829f23aa41e15",
+      "Projects/frontend/USBS/src/moduller/stok/StokBakiyeSayfasi.gen.tsx": "ab4154adb22378b3b251cffe2946812a2fef42f2cf6d37de4616b93e200fccef",
+      "Projects/frontend/USBS/src/moduller/stok/StokHareketSayfasi.gen.tsx": "2cbdc2b3966f7bbbd85319e2de3fd7591da1d213d92f18d6a3ee23126c4a50ec",
+      "Projects/frontend/USBS/src/moduller/stok/StokKartiSayfasi.gen.tsx": "ff2a71ab3c1624657358f3facb56ef54f747923863faae62263a1d2397b1a9a9",
+      "Projects/frontend/USBS/src/ozfw/alanlar.gen.tsx": "77abd8e0865cb333cb86cb218796a4fb42445100d822eabbd0a00a6c2f56ba02",
+      "Projects/frontend/USBS/src/ozfw/api.gen.ts": "7aa3812a48b2f88e2db78819bc8836029e49d1387ad292f92bb799f977e28940",
+      "Projects/frontend/USBS/src/ozfw/bicim.gen.ts": "a3eb0652634dcc02da414906e54f2667b0171100a65ef5017fbd953975bc2004",
+      "Projects/frontend/USBS/src/ozfw/bildirim.gen.tsx": "49d73b479b39af5b0ba1c97bc864530cb3c615d846dd801648fa29c9b8b12a2b",
+      "Projects/frontend/USBS/src/ozfw/menu.gen.ts": "4d1453aa6cb712a5ad189ba78cf46ba77209d09e96a3a352a4a7c8a04f3bbe4a",
+      "Projects/frontend/USBS/src/ozfw/oturum.gen.ts": "f62392f822af4f2b687bcf2eac96d3a1e45a2bfe6076ba66b69c249b37a6772c",
+      "Projects/frontend/USBS/src/ozfw/ozfw.gen.test.tsx": "a5bb46404d9876f1e048b6b3cbfcfe0618523aa4d8079a7ca654103e9060ff15",
+      "Projects/frontend/USBS/src/ozfw/sayfalar.gen.tsx": "fd452bad2337a7a76bcc165480f29d33dc05406a188e8a0bf763a0686ecefd83",
+      "Projects/frontend/USBS/src/ozfw/sorgu.gen.ts": "748d3a86f23a6f294ea692afc0b1de7f5b25eb86de4c05b3d4a62e6130b0adfa",
+      "Projects/frontend/USBS/src/ozfw/test.gen.tsx": "af281da01b0d19b1abd1bcffb5ecea2f31aac6293f59eb6fd272281674277af0",
+      "Projects/frontend/USBS/src/ozfw/yerel.gen.ts": "bf13fed80b95d9a6042f3f028bc011c89fd0c4d6eae8f03cbbb542d1bd54ab62"
     }
   }
 }

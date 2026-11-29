@@ -20,6 +20,9 @@ namespace OzFw.ScribanCodeGen.Model
         /// <summary>Şablon paketi: classic-usbs (varsayılan, mevcut USBS düzeni) ya da modular-rest (OzFw.Modular).</summary>
         public string? Pack { get; set; }
 
+        /// <summary>Ön yüz paketi (ör. react-prime). Verilirse backend'le birlikte ön yüz de üretilir. --frontend ile geçersiz kılınır.</summary>
+        public string? Frontend { get; set; }
+
         /// <summary>Kullanıcıya görünen modül adı, ör. "Stok Yönetimi".</summary>
         public string? DisplayName { get; set; }
 
@@ -88,6 +91,9 @@ namespace OzFw.ScribanCodeGen.Model
         public string? DbSetName { get; set; }
         public string? Route { get; set; }
 
+        /// <summary>Ön yüz sayfa/menü başlığı (react-prime). Verilmezse addan türetilir.</summary>
+        public string? Title { get; set; }
+
         /// <summary>Gruplama alanları (defterin alanları).</summary>
         public List<string> By { get; set; } = new();
 
@@ -143,6 +149,15 @@ namespace OzFw.ScribanCodeGen.Model
 
         /// <summary>Liste ekranındaki kolonlar.</summary>
         public List<string>? List { get; set; }
+
+        /// <summary>Sayfa ve menü başlığı (çoğul), ör. "Malzeme fişleri". Verilmezse addan türetilir.</summary>
+        public string? Title { get; set; }
+
+        /// <summary>Tek kaydın adı, ör. "Malzeme fişi" ("Yeni malzeme fişi"). Verilmezse addan türetilir.</summary>
+        public string? Item { get; set; }
+
+        /// <summary>Alan etiketleri (alan adı → etiket), ör. { kdvOrani: "KDV oranı" }. Verilmeyenler addan türetilir.</summary>
+        public Dictionary<string, string>? Labels { get; set; }
     }
 
     public sealed class EntityModel

@@ -40,6 +40,7 @@ namespace OzFw.ScribanCodeGen.Code
         public string Kebab => Naming.ToKebab(Name);
         public string RoutePrefix => "api/" + Kebab;
         public string DisplayNameLiteral => EntityView.Cs(DisplayName);
+        public string DisplayNameTs => Ts.Str(DisplayName);
         public string DisplayNameSummary => EntityView.Xml(DisplayName)!;
         public string ModuleClass => Name + "Module";
         public string DbContextClass => Name + "DbContext";
@@ -174,6 +175,19 @@ namespace OzFw.ScribanCodeGen.Code
         public string FilterParams => string.Join(", ", By.Select(f => $"{f.EntityType.TrimEnd('?')}? {f.ParamName}"));
         public string FilterArgs => string.Join(", ", By.Select(f => f.ParamName));
         public string FromQueryParams => string.Join(", ", By.Select(f => $"[FromQuery] {f.EntityType.TrimEnd('?')}? {f.ParamName}"));
+
+        // react-prime (ön yüz)
+        public string Title { get; init; } = "";
+        public string? ReadPermissionCode { get; init; }
+        public string TsResource => Naming.ToCamelIdentifier(DbSetName).TrimStart('@');
+        public string PageComponent => Name + "Sayfasi";
+        public string TitleTs => Ts.Str(Title);
+        public string ReadPermissionTs => Ts.Str(ReadPermissionCode);
+        public List<FieldView> RefFields => By.Where(f => f.RefEntity != null).ToList();
+        public string LocalSeceneklerTs => string.Join(", ", RefFields.Where(f => f.IsLocalRef).Select(f => f.TsSecenekler).Distinct().Order(StringComparer.Ordinal));
+        public List<TsImport> ExternalImports => RefFields.Where(f => f.IsExternalRef).GroupBy(f => f.RefModuleKebab!)
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => new TsImport(g.Key, string.Join(", ", g.Select(f => f.TsSecenekler).Distinct().Order(StringComparer.Ordinal)))).ToList();
     }
 
     public sealed record BaseColumnView(string Name, string Column, string ColumnType, bool Nullable);
@@ -316,6 +330,50 @@ namespace OzFw.ScribanCodeGen.Code
         /// <summary>Liste ucunun DTO'su: satırlı belgede satırsız özet, diğerlerinde tam DTO.</summary>
         public string ListDto => HasLines ? Name + "ListeDto" : Name + "Dto";
 
+        // --- react-prime (ön yüz) ---
+
+        public string? ReadPermissionCode { get; init; }
+        public string? WritePermissionCode { get; init; }
+        /// <summary>Sayfa/menü başlığı (ui.title ya da addan).</summary>
+        public string Title { get; init; } = "";
+        /// <summary>Tek kayıt adı (ui.item ya da addan).</summary>
+        public string Item { get; init; } = "";
+        /// <summary>Lookup'ta görünen alan (ui.display, ad/unvan/başlık ya da ilk zorunlu metin).</summary>
+        public string? DisplayField { get; init; }
+        public List<string> ListFieldNames { get; init; } = new();
+        public List<FieldView> ListFields => ListFieldNames.Select(n => Fields.First(f => f.Name == n)).ToList();
+        public string NumaraLabel { get; init; } = "Numara";
+        public string DurumLabel { get; init; } = "Durum";
+        /// <summary>Durum etiketleri (ui.labels içinde durum adı verilenler).</summary>
+        public Dictionary<string, string> StateLabels { get; init; } = new();
+        public bool HasStateLabels => StateLabels.Count > 0;
+        public string StateLabelsTs => "{ " + string.Join(", ", StateLabels.Select(kv => $"{kv.Key}: {Ts.Str(kv.Value)}")) + " }";
+        /// <summary>TS API nesnesi: "birimler", "malzemeFisiler".</summary>
+        public string TsResource => Naming.ToCamelIdentifier(DbSetName).TrimStart('@');
+        public string TsVar => Naming.ToCamelIdentifier(Name).TrimStart('@');
+        public string TitleTs => Ts.Str(Title);
+        public string ItemTs => Ts.Str(Item);
+        public string NumaraLabelTs => Ts.Str(NumaraLabel);
+        public string DurumLabelTs => Ts.Str(DurumLabel);
+        public string ReadPermissionTs => Ts.Str(ReadPermissionCode);
+        public string WritePermissionTs => Ts.Str(WritePermissionCode);
+        public string? DisplaySortKey => DisplayField?.ToLowerInvariant();
+        public string ListFieldsTs => string.Join(", ", ListFields.Select(f => $"\"{f.TsName}\""));
+        public string TsSecenekler => Naming.ToCamelIdentifier(Name).TrimStart('@') + "Secenekleri";
+        public string TsGovde => Naming.ToCamelIdentifier(Name).TrimStart('@') + "Govdesi";
+        public string PageComponent => Name + "Sayfasi";
+        public string? DisplayTs => DisplayField == null ? null : System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(DisplayField);
+        public string StatesTs => string.Join(" | ", States.Select(s => $"\"{s}\""));
+        public string StatesArrayTs => string.Join(", ", States.Select(s => $"\"{s}\""));
+        /// <summary>Referans alanları (satırlar ve projeksiyonlar dahil; lookup içe aktarımları için).</summary>
+        public List<FieldView> AllRefFields => Fields.Concat(Lines?.Fields ?? new()).Where(f => f.RefEntity != null).ToList();
+        /// <summary>Aynı modülün lookup fonksiyonları: "birimSecenekleri, stokKartiSecenekleri".</summary>
+        public string LocalSeceneklerTs => string.Join(", ", AllRefFields.Where(f => f.IsLocalRef).Select(f => f.TsSecenekler).Distinct().Order(StringComparer.Ordinal));
+        /// <summary>Başka modüllerin lookup'ları: modül kebab → fonksiyon adları.</summary>
+        public List<TsImport> ExternalImports => AllRefFields.Where(f => f.IsExternalRef).GroupBy(f => f.RefModuleKebab!)
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => new TsImport(g.Key, string.Join(", ", g.Select(f => f.TsSecenekler).Distinct().Order(StringComparer.Ordinal)))).ToList();
+
         private string ArgsFrom(string source) => string.Join(", ", Fields.Select(f => $"{source}.{f.Name}"));
 
         /// <summary>"Guid Id, string Kod, string Ad" — DTO record parametreleri (Id dahil).</summary>
@@ -331,7 +389,10 @@ namespace OzFw.ScribanCodeGen.Code
         {
             string? Const(string? code) => code != null && permissionConsts.TryGetValue(code, out var c) ? c : null;
             var fields = e.Fields.Select(f => FieldView.From(f, model)).ToList();
+            foreach (var field in fields)
+                field.Label = e.Ui?.Labels?.GetValueOrDefault(field.Name) ?? Naming.Humanize(field.Name, dropId: field.RefEntity != null);
             var write = Const(e.WritePermission);
+            string? Full(string? code) => code == null ? null : $"{model.Module.ToLowerInvariant()}.{code}";
 
             return new EntityView
             {
@@ -356,11 +417,24 @@ namespace OzFw.ScribanCodeGen.Code
                     To = c.To,
                     StatePattern = string.Join(" or ", c.From.Select(s => $"{e.Name}Durumu.{s}")),
                     PermissionConst = Const(c.Permission) ?? write,
+                    PermissionCode = Full(c.Permission ?? e.WritePermission),
+                    Label = e.Ui?.Labels?.GetValueOrDefault(c.Name) ?? Naming.Humanize(c.Name),
                     Raises = c.Raises,
                     Description = Xml(c.Description)
                 }).ToList(),
                 Uniques = (e.Unique ?? new()).Select(u => UniqueView.From(u, fields, e.Name)).ToList(),
                 ReadPermission = Const(e.ReadPermission),
+                ReadPermissionCode = Full(e.ReadPermission),
+                WritePermissionCode = Full(e.WritePermission),
+                Title = e.Ui?.Title ?? Naming.Humanize(e.Name),
+                Item = e.Ui?.Item ?? Naming.Humanize(e.Name),
+                DisplayField = e.Ui?.Display ?? (e.Numbering != null ? "Numara" : null) ?? fields.FirstOrDefault(f => f.Name is "Ad" or "Adi" or "Unvan" or "Baslik")?.Name
+                               ?? fields.FirstOrDefault(f => f.IsString && f.Nullable == false)?.Name,
+                ListFieldNames = e.Ui?.List ?? fields.Where(f => f.Type is not TypeMap.Bytes && !(f.IsString && (f.MaxLength ?? 1000) > 200))
+                    .Take(6).Select(f => f.Name).ToList(),
+                NumaraLabel = e.Ui?.Labels?.GetValueOrDefault("Numara") ?? "Numara",
+                DurumLabel = e.Ui?.Labels?.GetValueOrDefault("Durum") ?? "Durum",
+                StateLabels = (e.States ?? new()).Where(s => e.Ui?.Labels?.ContainsKey(s) == true).ToDictionary(s => s, s => e.Ui!.Labels![s]),
                 WritePermission = write,
                 NumberingSeries = e.Numbering?.Series,
                 NumberingDigits = e.Numbering?.Digits ?? 6,
@@ -374,7 +448,9 @@ namespace OzFw.ScribanCodeGen.Code
                     DbSetName = p.DbSetName!,
                     Route = p.Route ?? Naming.ToKebab(p.DbSetName!),
                     By = p.By.Select(n => fields.First(f => f.Name == n)).ToList(),
-                    Sum = p.Sum.Select(n => fields.First(f => f.Name == n)).ToList()
+                    Sum = p.Sum.Select(n => fields.First(f => f.Name == n)).ToList(),
+                    Title = p.Title ?? Naming.Humanize(p.Name),
+                    ReadPermissionCode = Full(e.ReadPermission)
                 }).ToList()
             };
         }
@@ -383,6 +459,17 @@ namespace OzFw.ScribanCodeGen.Code
             text?.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
         internal static string Cs(string text) => text.Replace("\\", "\\\\").Replace("\"", "\\\"");
+    }
+
+    /// <summary>TS içe aktarımı: <c>import { Names } from "@/moduller/{Module}/api.gen"</c>.</summary>
+    public sealed record TsImport(string Module, string Names);
+
+    /// <summary>TypeScript sabit yardımcıları.</summary>
+    public static class Ts
+    {
+        /// <summary>JS dize sabiti: "Malzeme \"fişi\"".</summary>
+        public static string Str(string? value) =>
+            value == null ? "null" : "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "") + "\"";
     }
 
     public sealed class CommandView
@@ -397,6 +484,14 @@ namespace OzFw.ScribanCodeGen.Code
         public string? Raises { get; init; }
         public string? Description { get; init; }
         public string FromText => string.Join(", ", From);
+
+        // react-prime
+        public string? PermissionCode { get; init; }
+        public string Label { get; init; } = "";
+        public string FromTs => string.Join(", ", From.Select(s => $"\"{s}\""));
+        public string TsName => Naming.ToCamelIdentifier(Name).TrimStart('@');
+        public string LabelTs => Ts.Str(Label);
+        public string PermissionTs => Ts.Str(PermissionCode);
     }
 
     public sealed class UniqueView
@@ -447,6 +542,63 @@ namespace OzFw.ScribanCodeGen.Code
         /// <summary>DTO'daki property adı: dtoName verilmişse o, yoksa Name.</summary>
         public string DtoPropertyName => string.IsNullOrEmpty(DtoName) ? Name : DtoName;
         public string? Description { get; init; }
+
+        // react-prime (ön yüz)
+
+        /// <summary>Kanonik model tipi (string, int, decimal, Guid, DateOnly ...).</summary>
+        public string Type { get; init; } = "";
+        public string Label { get; set; } = "";
+        /// <summary>JSON adı (System.Text.Json camelCase; modular-rest DTO'ları alan adını kullanır): "kdvOrani".</summary>
+        public string TsName => System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(Name);
+        public string TsBaseType => Type switch
+        {
+            TypeMap.String or TypeMap.Guid or TypeMap.DateOnly or TypeMap.DateTime or TypeMap.Bytes => "string",
+            TypeMap.Bool => "boolean",
+            _ => "number"
+        };
+        public string TsType => TsBaseType + (Nullable ? " | null" : "");
+        /// <summary>Formdaki kısmi kayıttan kaydetme gövdesine: " ?? null", " ?? false" ya da " as number".</summary>
+        public string GovdeSuffix => Nullable ? " ?? null" : Type == TypeMap.Bool ? " ?? false" : $" as {TsBaseType}";
+        /// <summary>Liste/form alan tanımı (AlanTanimi) nesnesi.</summary>
+        public string AlanTs => Alan(sort: true, required: true);
+        /// <summary>Satır alanı: sıralama yok.</summary>
+        public string AlanTsSatir => Alan(sort: false, required: true);
+        /// <summary>Filtre alanı: zorunlu değil, sıralama yok.</summary>
+        public string AlanTsFiltre => Alan(sort: false, required: false);
+
+        private string Alan(bool sort, bool required)
+        {
+            var parts = new List<string> { $"ad: \"{TsName}\"", $"etiket: {LabelTs}", $"tip: \"{TsKind}\"" };
+            if (required && !Nullable && TsKind != "onay") parts.Add("zorunlu: true");
+            if (MaxLength.HasValue) parts.Add($"azami: {MaxLength}");
+            if (TsKind == "sayi") parts.Add($"ondalik: {Decimals}");
+            if (sort && IsSortable) parts.Add($"siralama: \"{SortKey}\"");
+            if (TsSecenekler != null) parts.Add($"secenekler: {TsSecenekler}");
+            return "{ " + string.Join(", ", parts) + " }";
+        }
+        /// <summary>Çalışma zamanındaki alan tipi (src/ozfw/alanlar): metin, uzunMetin, sayi, onay, tarih, tarihSaat, referans, guid, ikili.</summary>
+        public string TsKind => Type switch
+        {
+            _ when RefEntity != null => "referans",
+            TypeMap.String => (MaxLength ?? 1000) > 200 ? "uzunMetin" : "metin",
+            TypeMap.Bool => "onay",
+            TypeMap.DateOnly => "tarih",
+            TypeMap.DateTime => "tarihSaat",
+            TypeMap.Guid => "guid",
+            TypeMap.Bytes => "ikili",
+            _ => "sayi"
+        };
+        /// <summary>Sayı alanında ondalık hane: tam sayılarda 0, decimal'de scale (yoksa 2).</summary>
+        public int Decimals => Type switch
+        {
+            TypeMap.Decimal => Scale ?? 2,
+            TypeMap.Double => 4,
+            _ => 0
+        };
+        public string LabelTs => Ts.Str(Label);
+        /// <summary>Lookup fonksiyonu: "birimSecenekleri".</summary>
+        public string? TsSecenekler => RefEntity == null ? null : Naming.ToCamelIdentifier(RefEntity).TrimStart('@') + "Secenekleri";
+        public string? RefModuleKebab => RefModule == null ? null : Naming.ToKebab(RefModule);
 
         // modular-rest
         public string ParamName => Naming.ToCamelIdentifier(Name);
@@ -508,6 +660,7 @@ namespace OzFw.ScribanCodeGen.Code
                 RefEntity = f.Ref == null ? null : refParts![^1],
                 RefDbSet = target?.DbSetName,
                 IsSortable = f.Type is not (TypeMap.Bytes or TypeMap.Geometry),
+                Type = f.Type,
                 ValidatorRules = rules.Count == 0 ? "" : "." + string.Join(".", rules)
             };
         }

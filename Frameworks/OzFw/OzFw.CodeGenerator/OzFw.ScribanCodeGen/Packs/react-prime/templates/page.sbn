@@ -1,0 +1,55 @@
+{{~ if e.IsBelge; comp = "BelgeSayfasi"; else if e.IsDefter; comp = "DefterSayfasi"; else; comp = "TanimSayfasi"; end ~}}
+// {{ e.Title }} ({{ e.Kind }}) sayfası. Özelleştirme: src/routes/{{ m.Kebab }}/{{ e.Route }}.tsx
+import type { AlanTanimi } from "@/ozfw/alanlar.gen";
+import { {{ comp }}, type SayfaOzellikleri } from "@/ozfw/sayfalar.gen";
+import { {{ e.TsResource }}, {{ e.TsGovde }}, type {{ e.Name }}Dto{{ if e.HasLines }}, type {{ e.Lines.Name }}Dto{{ end }}{{ if e.LocalSeceneklerTs != "" }}, {{ e.LocalSeceneklerTs }}{{ end }} } from "./api.gen";
+{{~ for i in e.ExternalImports ~}}
+import { {{ i.Names }} } from "@/moduller/{{ i.Module }}/api.gen";
+{{~ end ~}}
+
+export const {{ e.TsVar }}Alanlari: AlanTanimi<{{ e.Name }}Dto>[] = [
+{{~ for f in e.Fields ~}}
+  {{ f.AlanTs }},
+{{~ end ~}}
+];
+{{~ if e.HasLines ~}}
+
+export const {{ e.Lines.TsVar }}Alanlari: AlanTanimi<{{ e.Lines.Name }}Dto>[] = [
+{{~ for f in e.Lines.Fields ~}}
+  {{ f.AlanTsSatir }},
+{{~ end ~}}
+];
+{{~ end ~}}
+
+export function {{ e.PageComponent }}(props: SayfaOzellikleri) {
+  return (
+    <{{ comp }}
+      baslik={{ "{" }}{{ e.TitleTs }}}
+      oge={{ "{" }}{{ e.ItemTs }}}
+      kaynak={{ "{" }}{{ e.TsResource }}}
+      alanlar={{ "{" }}{{ e.TsVar }}Alanlari}
+      kolonlar={{ "{" }}[{{ e.ListFieldsTs }}]}
+      govde={{ "{" }}{{ e.TsGovde }}}
+{{~ if e.IsBelge ~}}
+      satirAlanlari={{ "{" }}{{ if e.HasLines }}{{ e.Lines.TsVar }}Alanlari{{ else }}[]{{ end }}}
+      durumlar={{ "{" }}[{{ e.StatesArrayTs }}]}
+      komutlar={{ "{" }}[
+{{~ for c in e.Commands ~}}
+        { ad: "{{ c.Route }}", etiket: {{ c.LabelTs }}, durumlar: [{{ c.FromTs }}], izin: {{ c.PermissionTs }} },
+{{~ end ~}}
+      ]}
+{{~ if e.HasNumbering ~}}
+      numarali
+      numaraEtiketi={{ "{" }}{{ e.NumaraLabelTs }}}
+{{~ end ~}}
+      durumEtiketi={{ "{" }}{{ e.DurumLabelTs }}}
+{{~ if e.HasStateLabels ~}}
+      durumEtiketleri={{ "{" }}{{ e.StateLabelsTs }}}
+{{~ end ~}}
+{{~ end ~}}
+      okumaIzni={{ "{" }}{{ e.ReadPermissionTs }}}
+      yazmaIzni={{ "{" }}{{ e.WritePermissionTs }}}
+      {...props}
+    />
+  );
+}

@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+*.log
+.env.local
+.env.*.local
+.tanstack
+vite.config.ts.timestamp-*
+# TanStack Router eklentisinin ürettiği rota ağacı (derlemede yeniden üretilir)
+src/routeTree.gen.ts

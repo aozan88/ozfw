@@ -48,7 +48,7 @@ namespace OzFw.ScribanCodeGen.Readers
                 throw new ModelReadException("YAML boş.");
 
             var root = Map(stream.Documents[0].RootNode, "kök");
-            Allow(root, "kök", "module", "schema", "dbSchema", "namespace", "namespaceRoot", "pack", "displayName", "dependsOn", "permissions",
+            Allow(root, "kök", "module", "schema", "dbSchema", "namespace", "namespaceRoot", "pack", "frontend", "displayName", "dependsOn", "permissions",
                 "events", "queries", "aggregates", "entities");
 
             var model = new CodeGenModel
@@ -57,6 +57,7 @@ namespace OzFw.ScribanCodeGen.Readers
                 DbSchema = Text(root, "schema") ?? Text(root, "dbSchema"),
                 NamespaceRoot = Text(root, "namespace") ?? Text(root, "namespaceRoot"),
                 Pack = Text(root, "pack"),
+                Frontend = Text(root, "frontend"),
                 DisplayName = Text(root, "displayName"),
                 DependsOn = Get(root, "dependsOn") is { } deps ? List(deps) : null,
                 Permissions = Get(root, "permissions") is { } perms ? Permissions(perms) : null,
@@ -85,7 +86,7 @@ namespace OzFw.ScribanCodeGen.Readers
             var name = Text(map, "name") ?? throw At(map, "aggregate için 'name' zorunlu.");
             var where = $"'{name}'";
             if (isLine)
-                Allow(map, where, "name", "table", "dbSet", "description", "fields", "unique");
+                Allow(map, where, "name", "table", "dbSet", "description", "fields", "unique", "ui");
             else
                 Allow(map, where, "name", "kind", "table", "dbSet", "route", "description", "permissions", "fields", "unique", "ui", "lines", "states", "commands",
                     "numbering", "projections");
@@ -119,11 +120,19 @@ namespace OzFw.ScribanCodeGen.Readers
             if (Get(map, "ui") is { } ui)
             {
                 var u = Map(ui, $"{where} ui");
-                Allow(u, $"{where} ui", "display", "list");
+                if (isLine)
+                    Allow(u, $"{where} ui", "labels");
+                else
+                    Allow(u, $"{where} ui", "display", "list", "title", "item", "labels");
                 entity.Ui = new UiModel
                 {
                     Display = Text(u, "display") is { } d ? Naming.ToPascal(d) : null,
-                    List = Get(u, "list") is { } l ? List(l).Select(Naming.ToPascal).ToList() : null
+                    List = Get(u, "list") is { } l ? List(l).Select(Naming.ToPascal).ToList() : null,
+                    Title = Text(u, "title"),
+                    Item = Text(u, "item"),
+                    Labels = Get(u, "labels") is { } labels
+                        ? Map(labels, $"{where} ui.labels").Children.ToDictionary(kv => Naming.ToPascal(Scalar(kv.Key, "alan adı")), kv => Scalar(kv.Value, "etiket"))
+                        : null
                 };
             }
 
@@ -239,7 +248,7 @@ namespace OzFw.ScribanCodeGen.Readers
         {
             var (name, body) = NamedItem(node, $"{where} projeksiyon");
             var pwhere = $"{where} projeksiyonu '{name}'";
-            Allow(body, pwhere, "name", "by", "sum", "table", "dbSet", "route");
+            Allow(body, pwhere, "name", "by", "sum", "table", "dbSet", "route", "title");
             return new ProjectionModel
             {
                 Name = name,
@@ -247,7 +256,8 @@ namespace OzFw.ScribanCodeGen.Readers
                 Sum = Get(body, "sum") is { } sum ? List(sum).Select(Naming.ToPascal).ToList() : new(),
                 Table = Text(body, "table"),
                 DbSetName = Text(body, "dbSet"),
-                Route = Text(body, "route")
+                Route = Text(body, "route"),
+                Title = Text(body, "title")
             };
         }
 

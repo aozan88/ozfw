@@ -116,6 +116,14 @@ dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- -
 
 Çıktı `Projects/backend/USBS/Modules/Stok/`; paketler, YAML yazımı ve kancalar için [docs/codegen.md](docs/codegen.md).
 
+**Ön yüz.** Modelde `frontend: react-prime` varsa aynı komut React + PrimeReact ön yüzünü de üretir
+(`Projects/frontend/USBS/`): modelden TS tipleri ve API istemcisi, tanım/belge/defter/projeksiyon sayfaları (liste, form,
+satır tablosu, durum rozeti, komut düğmeleri, ters kayıt), lookup'lar, menü, route'lar ve testler.
+
+```bash
+cd Projects/frontend/USBS && npm install && npm run dev    # /api → OZFW_API (varsayılan http://localhost:5000)
+```
+
 **Var olan veritabanından başlamak.** `import --from-db` PostgreSQL şemasını okuyup şema başına taslak YAML yazar
 (tanım/belge/defter tahmini, satır tabloları, numara serisi, projeksiyonlar, referanslar; gözden geçirilecek noktalar
 yorum olarak). Taslak gözden geçirildikten sonra yukarıdaki gibi üretilir:
@@ -137,7 +145,7 @@ Frameworks/OzFw/                Yeniden kullanılabilir framework (NuGet'e çık
   OzFw.EventManagement/           IEventBus + RabbitMQ / Kafka
   OzFw.Logging/                   Serilog, ELK, Graylog
   OzFw.Caching/                   IKonCache + Redis
-  OzFw.CodeGenerator/             Model → şablon paketleri (Packs/classic-usbs, Packs/modular-rest)
+  OzFw.CodeGenerator/             Model → şablon paketleri (Packs/classic-usbs, Packs/modular-rest, Packs/react-prime)
   ...                             Notification, FileManagement, Localization, Configuration (iskelet)
 Projects/backend/USBS/          Örnek uygulama
   USBS.Common/                    Ortak domain (entity'ler) ve altyapı
@@ -151,6 +159,7 @@ Projects/backend/USBS/          Örnek uygulama
     Organizasyon, Stok              samples/modular/*.yaml modellerinden üretilmiş örnekler (modular-rest)
   USBS.AppHost/                   Servisleri tek noktadan çalıştırma (yeniden tasarlanacak)
   USBS.Tests/                     Framework, kod üretici ve EF/DDL tutarlılık testleri
+Projects/frontend/USBS/         Modüllerden üretilmiş ön yüz (react-prime; React + PrimeReact + TanStack)
 docs/                           Kod üretici belgesi ve model şeması
 samples/codegen/                Aynı modelin JSON / CSV / DBML / Mermaid biçimleri
 samples/modular/                Modüler modül modelleri (YAML)
@@ -177,7 +186,7 @@ Her modül aynı katman düzenini izler:
 | `OzFwBaseInfrastructure` | ✅ | `GenericRepository<T>` (filtreli listeleme, toplu ekle/güncelle/sil), `ISoftDeletable` ile soft-delete, oluşturan/değiştiren bilgisini dolduran `OzFwDbContext` |
 | `OzFw.ServiceBase` | ✅ | `BaseService<TEntity, TDto>`: tüm CRUD hazır, override ile özelleştirilir; RuleSet'li istek validation'ları |
 | `OzFw.ApiBase` | ✅ | `BaseController`: getById, getAll, create, manyCreate, update, manyUpdate, deleteByFilter, delete; `AddOzFwControllers()` |
-| `OzFw.CodeGenerator` | ✅ | YAML / JSON / CSV / DBML / Mermaid → şablon paketleri: `classic-usbs` (PostgreSQL DDL + USBS katmanları), `modular-rest` (OzFw.Modular modülü: tanım/belge/defter); manifest + `--check`; `import --from-db` (PostgreSQL → taslak YAML) |
+| `OzFw.CodeGenerator` | ✅ | YAML / JSON / CSV / DBML / Mermaid → şablon paketleri: `classic-usbs` (PostgreSQL DDL + USBS katmanları), `modular-rest` (OzFw.Modular modülü: tanım/belge/defter), `react-prime` (React + PrimeReact ön yüzü); manifest + `--check`; `import --from-db` (PostgreSQL → taslak YAML) |
 | `OzFw.EventManagement` | ✅ | `IEventBus`; RabbitMQ ve Kafka uygulamaları |
 | `OzFw.Logging` | ✅ | Serilog yapılandırması, Elasticsearch (isteğe bağlı), Graylog |
 | `OzFw.Caching` | ✅ | `IKonCache`, Redis uygulaması |
