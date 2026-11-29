@@ -1,0 +1,27 @@
+using OzFw.Modular.Modules;
+using OzFw.Modular.Testing;
+using {{ v.ns }}.Contracts;
+
+namespace {{ v.ns }}.Tests
+{
+    /// <summary>Modül sınırı kuralları (OzFw.Modular.Testing). Kendi testlerinizi ayrı dosyalara yazın.</summary>
+    public sealed partial class {{ m.Name }}ArchitectureTests
+    {
+        private const string Root = "{{ m.NamespaceRoot }}";
+
+        private static readonly IOzFwModule Module = new {{ m.ModuleClass }}();
+
+        [Fact]
+        public void Domain_altyapiya_ve_diger_katmanlara_bagimli_degil() =>
+            Assert.Empty(ModuleArchitectureRules.DomainDependsOnInfrastructure(Module, Root));
+
+        [Fact]
+        public void Contracts_yalnizca_abstractions_ve_diger_contractslara_bagli() =>
+            Assert.Empty(ModuleArchitectureRules.ContractsDependencies(typeof({{ m.PermissionsClass }}).Assembly, Root));
+
+        [Fact]
+        public void Baska_modullerin_ic_assemblylerine_referans_yok() =>
+            Assert.DoesNotContain(Module.Assembly.GetReferencedAssemblies(), a =>
+                a.Name!.StartsWith(Root + ".Modules.", StringComparison.Ordinal) && !a.Name.EndsWith(".Contracts", StringComparison.Ordinal));
+    }
+}

@@ -1,0 +1,66 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using OzFw.Modular;
+using OzFw.Modular.Security;
+using OzFw.Modular.Web;
+using {{ v.ns }}.Application;
+using {{ v.ns }}.Contracts;
+
+namespace {{ v.ns }}.Api
+{
+    /// <summary>
+    /// {{ m.RoutePrefix }}/{{ e.Route }}: GET (sayfalı liste), GET {id}, POST{{ if e.IsMutable }}, PUT {id}, DELETE {id}{{ end }}{{ for c in e.Commands }}, POST {id}/{{ c.Route }}{{ end }}.
+{{~ if e.IsDefter ~}}
+    /// Defter kaydı: güncelleme ve silme ucu yoktur.
+{{~ end ~}}
+    /// </summary>
+    [Route("{{ e.Route }}")]
+    internal sealed partial class {{ e.Name }}Controller({{ e.Name }}Servisi servis) : ApiControllerBase
+    {
+        [HttpGet]
+{{~ if e.ReadPermission ~}}
+        [HasPermission({{ m.PermissionsClass }}.{{ e.ReadPermission }})]
+{{~ end ~}}
+        public async Task<ActionResult<ApiResponse<PagedResult<{{ e.ListDto }}>>>> Listele([FromQuery] PageRequest istek, CancellationToken ct) =>
+            OkResponse(await servis.ListeleAsync(istek, ct));
+
+        [HttpGet("{id:guid}")]
+{{~ if e.ReadPermission ~}}
+        [HasPermission({{ m.PermissionsClass }}.{{ e.ReadPermission }})]
+{{~ end ~}}
+        public async Task<ActionResult<ApiResponse<{{ e.Name }}Dto>>> Getir(Guid id, CancellationToken ct) =>
+            FromResult(await servis.GetirAsync(id, ct));
+
+        [HttpPost]
+{{~ if e.WritePermission ~}}
+        [HasPermission({{ m.PermissionsClass }}.{{ e.WritePermission }})]
+{{~ end ~}}
+        public async Task<ActionResult<ApiResponse<{{ e.Name }}Dto>>> Olustur({{ e.Name }}Kaydet istek, CancellationToken ct) =>
+            FromResult(await servis.OlusturAsync(istek, ct), StatusCodes.Status201Created);
+{{~ if e.IsMutable ~}}
+
+        [HttpPut("{id:guid}")]
+{{~ if e.WritePermission ~}}
+        [HasPermission({{ m.PermissionsClass }}.{{ e.WritePermission }})]
+{{~ end ~}}
+        public async Task<ActionResult<ApiResponse<{{ e.Name }}Dto>>> Guncelle(Guid id, {{ e.Name }}Kaydet istek, CancellationToken ct) =>
+            FromResult(await servis.GuncelleAsync(id, istek, ct));
+
+        [HttpDelete("{id:guid}")]
+{{~ if e.WritePermission ~}}
+        [HasPermission({{ m.PermissionsClass }}.{{ e.WritePermission }})]
+{{~ end ~}}
+        public async Task<ActionResult<ApiResponse<object>>> Sil(Guid id, CancellationToken ct) =>
+            FromResult(await servis.SilAsync(id, ct));
+{{~ end ~}}
+{{~ for c in e.Commands ~}}
+
+        [HttpPost("{id:guid}/{{ c.Route }}")]
+{{~ if c.PermissionConst ~}}
+        [HasPermission({{ m.PermissionsClass }}.{{ c.PermissionConst }})]
+{{~ end ~}}
+        public async Task<ActionResult<ApiResponse<{{ e.Name }}Dto>>> {{ c.Name }}(Guid id, CancellationToken ct) =>
+            FromResult(await servis.{{ c.Name }}Async(id, ct));
+{{~ end ~}}
+    }
+}

@@ -1,0 +1,18 @@
+using OzFw.Modular;
+
+namespace {{ v.ns }}.Application
+{
+    /// <summary>
+    /// {{ e.Name }}Servisi için elle yazılan kurallar. Bu dosya bir kez oluşturulur, sonra sizindir; üretici dokunmaz.
+    /// Örnek:
+    /// <code>
+    /// partial void KaydetKurallari(Guid? id, {{ e.Name }}Kaydet istek, ref Error? hata)
+    /// {
+    ///     // if (...) hata = Error.Validation("{{ e.ErrorPrefix }}.kural", "Açıklama");
+    /// }
+    /// </code>
+    /// </summary>
+    internal sealed partial class {{ e.Name }}Servisi
+    {
+    }
+}

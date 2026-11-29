@@ -1,0 +1,65 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using {{ v.ns }}.Domain;
+
+namespace {{ v.ns }}.Infrastructure.Configurations
+{
+    /// <summary>Şema '{{ m.DbSchema }}' (DbContext varsayılanı); kolon adları snake_case.</summary>
+    internal sealed partial class {{ e.Name }}Configuration : IEntityTypeConfiguration<{{ e.Name }}>
+    {
+        public void Configure(EntityTypeBuilder<{{ e.Name }}> builder)
+        {
+            builder.ToTable("{{ e.Table }}");
+            builder.HasKey(x => x.Id);
+
+{{~ for f in e.Fields ~}}
+            builder.Property(x => x.{{ f.Name }}).HasColumnName("{{ f.Column }}"){{ if f.MaxLength }}.HasMaxLength({{ f.MaxLength }}){{ end }}{{ if f.Precision }}.HasPrecision({{ f.Precision }}, {{ f.Scale }}){{ end }}{{ if f.IsString && !f.Nullable }}.IsRequired(){{ end }};
+{{~ end ~}}
+{{~ if e.HasStates ~}}
+            builder.Property(x => x.Durum).HasConversion<string>().HasMaxLength(50).IsRequired();
+{{~ end ~}}
+{{~ for u in e.Uniques ~}}
+            builder.HasIndex({{ u.IndexExpression }}).IsUnique(){{ if e.IsSoftDeletable }}.HasFilter("is_deleted = false"){{ end }};
+{{~ end ~}}
+{{~ for r in e.Relations ~}}
+            builder.HasOne<{{ r.Target }}>().WithMany().HasForeignKey(x => x.{{ r.FkField }}).OnDelete(DeleteBehavior.{{ r.DeleteBehavior }});
+{{~ end ~}}
+{{~ if e.HasLines ~}}
+            builder.HasMany(x => x.Satirlar).WithOne().HasForeignKey(x => x.{{ e.Lines.HeaderFk }}).OnDelete(DeleteBehavior.Cascade);
+            builder.Navigation(x => x.Satirlar).UsePropertyAccessMode(PropertyAccessMode.Field);
+{{~ end ~}}
+
+            ConfigurePartial(builder);
+        }
+
+        /// <summary>Ek eşlemeler (index, xmin eşzamanlılık ...) için ayrı bir partial dosyada uygulayın.</summary>
+        partial void ConfigurePartial(EntityTypeBuilder<{{ e.Name }}> builder);
+    }
+{{~ if e.HasLines ~}}
+{{~ l = e.Lines ~}}
+
+    internal sealed partial class {{ l.Name }}Configuration : IEntityTypeConfiguration<{{ l.Name }}>
+    {
+        public void Configure(EntityTypeBuilder<{{ l.Name }}> builder)
+        {
+            builder.ToTable("{{ l.Table }}");
+            builder.HasKey(x => x.Id);
+            builder.HasIndex(x => new { x.{{ l.HeaderFk }}, x.Sira }).IsUnique();
+
+{{~ for f in l.Fields ~}}
+            builder.Property(x => x.{{ f.Name }}).HasColumnName("{{ f.Column }}"){{ if f.MaxLength }}.HasMaxLength({{ f.MaxLength }}){{ end }}{{ if f.Precision }}.HasPrecision({{ f.Precision }}, {{ f.Scale }}){{ end }}{{ if f.IsString && !f.Nullable }}.IsRequired(){{ end }};
+{{~ end ~}}
+{{~ for u in l.Uniques ~}}
+            builder.HasIndex({{ u.IndexExpression }}).IsUnique();
+{{~ end ~}}
+{{~ for r in l.Relations ~}}
+            builder.HasOne<{{ r.Target }}>().WithMany().HasForeignKey(x => x.{{ r.FkField }}).OnDelete(DeleteBehavior.{{ r.DeleteBehavior }});
+{{~ end ~}}
+
+            ConfigurePartial(builder);
+        }
+
+        partial void ConfigurePartial(EntityTypeBuilder<{{ l.Name }}> builder);
+    }
+{{~ end ~}}
+}

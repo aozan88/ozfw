@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Stok Yönetimi: dış sözleşme (izinler, durumlar, entegrasyon olayları). Yalnızca OzFw.Modular.Abstractions'a
+       ve diğer modüllerin Contracts'larına bağlanır. -->
+  <PropertyGroup>
+    <RootNamespace>USBS.Modules.Stok.Contracts</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\..\..\Frameworks\OzFw\OzFw.Modular\OzFw.Modular.Abstractions\OzFw.Modular.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

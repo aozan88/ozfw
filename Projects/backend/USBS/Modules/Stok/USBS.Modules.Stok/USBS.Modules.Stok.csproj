@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Stok Yönetimi: iç proje (Domain/Application/Infrastructure/Api klasörleri). Diğer modüller yalnızca
+       USBS.Modules.Stok.Contracts'a referans verebilir. -->
+  <PropertyGroup>
+    <RootNamespace>USBS.Modules.Stok</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\..\..\Frameworks\OzFw\OzFw.Modular\OzFw.Modular\OzFw.Modular.csproj" />
+    <ProjectReference Include="..\USBS.Modules.Stok.Contracts\USBS.Modules.Stok.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="$(AssemblyName).Tests" />
+  </ItemGroup>
+
+</Project>

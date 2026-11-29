@@ -11,10 +11,12 @@
   <ItemGroup>
     <!-- Şablonlar çalışma dizininden bağımsız bulunabilsin -->
     <None Include="Templates\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Packs\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Scriban" />
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
 </Project>

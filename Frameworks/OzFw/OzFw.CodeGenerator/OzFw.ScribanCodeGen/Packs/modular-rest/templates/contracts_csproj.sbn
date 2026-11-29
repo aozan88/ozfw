@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- {{ m.DisplayNameSummary }}: dış sözleşme (izinler, durumlar, entegrasyon olayları). Yalnızca OzFw.Modular.Abstractions'a
+       ve diğer modüllerin Contracts'larına bağlanır. -->
+  <PropertyGroup>
+    <RootNamespace>{{ v.ns }}.Contracts</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="{{ relroot v.contracts }}\Frameworks\OzFw\OzFw.Modular\OzFw.Modular.Abstractions\OzFw.Modular.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

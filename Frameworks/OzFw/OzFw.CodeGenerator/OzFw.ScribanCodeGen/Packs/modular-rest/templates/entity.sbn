@@ -1,0 +1,179 @@
+using OzFw.Modular;
+{{~ if e.HasStates ~}}
+using {{ v.ns }}.Contracts;
+{{~ end ~}}
+
+namespace {{ v.ns }}.Domain
+{
+    /// <summary>
+{{~ if e.Description ~}}
+    /// {{ e.Description }}
+{{~ end ~}}
+{{~ if e.IsTanim ~}}
+    /// Tanım kaydı (kind: tanim). Silme yumuşaktır (IsDeleted).
+{{~ else if e.IsBelge ~}}
+{{~ if e.HasStates ~}}
+    /// Belge (kind: belge): {{ for s in e.States }}{{ s }}{{ if !for.last }} → {{ end }}{{ end }}. Yalnızca {{ e.InitialState }} durumunda düzenlenir/silinir.
+{{~ else ~}}
+    /// Belge (kind: belge).
+{{~ end ~}}
+{{~ else ~}}
+    /// Defter kaydı (kind: defter): yalnızca eklenir; güncellenmez, silinmez. Düzeltme ters kayıtla yapılır.
+{{~ end ~}}
+    /// İş kuralları {{ e.Name }}.cs dosyasındaki partial metotlarla eklenir.
+    /// </summary>
+    internal sealed partial class {{ e.Name }} : AuditableAggregateRoot{{ if e.IsSoftDeletable }}, ISoftDeletable{{ end }}
+    {
+{{~ if e.HasLines ~}}
+        private readonly List<{{ e.Lines.Name }}> _satirlar = [];
+
+{{~ end ~}}
+        /// <summary>EF Core için.</summary>
+        private {{ e.Name }}()
+        {
+        }
+
+        public {{ e.Name }}({{ e.ParamList }}{{ if e.HasLines }}, IEnumerable<{{ e.Lines.Name }}Girdisi> satirlar{{ end }})
+        {
+            Yaz({{ e.ArgList }});
+{{~ if e.HasLines ~}}
+            SatirlariYaz(satirlar);
+{{~ end ~}}
+        }
+
+{{~ for f in e.Fields ~}}
+{{~ if f.Description ~}}
+        /// <summary>{{ f.Description }}</summary>
+{{~ end ~}}
+        public {{ f.EntityType }} {{ f.Name }} { get; private set; }{{ f.Initializer }}
+
+{{~ end ~}}
+{{~ if e.HasStates ~}}
+        public {{ e.StateEnum }} Durum { get; private set; } = {{ e.StateEnum }}.{{ e.InitialState }};
+
+        /// <summary>Belge yalnızca başlangıç durumunda ({{ e.InitialState }}) düzenlenir ve silinir.</summary>
+        public bool Duzenlenebilir => Durum == {{ e.StateEnum }}.{{ e.InitialState }};
+
+{{~ end ~}}
+{{~ if e.HasLines ~}}
+        public IReadOnlyCollection<{{ e.Lines.Name }}> Satirlar => _satirlar;
+
+{{~ end ~}}
+{{~ if e.IsSoftDeletable ~}}
+        public bool IsDeleted { get; private set; }
+
+{{~ end ~}}
+{{~ if e.IsTanim ~}}
+        public void Guncelle({{ e.ParamList }}) => Yaz({{ e.ArgList }});
+
+        public void MarkDeleted() => IsDeleted = true;
+
+{{~ else if e.IsBelge ~}}
+        public Result Guncelle({{ e.ParamList }}{{ if e.HasLines }}, IEnumerable<{{ e.Lines.Name }}Girdisi> satirlar{{ end }})
+        {
+{{~ if e.HasStates ~}}
+            if (!Duzenlenebilir)
+                return Error.Conflict("{{ e.ErrorPrefix }}.duzenlenemez", $"Yalnızca {{ e.InitialState }} durumundaki kayıt düzenlenebilir (şu an: {Durum}).");
+
+{{~ end ~}}
+            Yaz({{ e.ArgList }});
+{{~ if e.HasLines ~}}
+            SatirlariYaz(satirlar);
+{{~ end ~}}
+            return Result.Success();
+        }
+
+        public Result Sil()
+        {
+{{~ if e.HasStates ~}}
+            if (!Duzenlenebilir)
+                return Error.Conflict("{{ e.ErrorPrefix }}.silinemez", $"Yalnızca {{ e.InitialState }} durumundaki kayıt silinebilir (şu an: {Durum}).");
+
+{{~ end ~}}
+            IsDeleted = true;
+            return Result.Success();
+        }
+
+        void ISoftDeletable.MarkDeleted() => IsDeleted = true;
+
+{{~ end ~}}
+{{~ for c in e.Commands ~}}
+        /// <summary>{{ if c.Description }}{{ c.Description }}{{ else }}{{ c.FromText }} → {{ c.To }}{{ end }}</summary>
+        public Result {{ c.Name }}()
+        {
+            if (Durum is not ({{ c.StatePattern }}))
+                return Error.Conflict("{{ e.ErrorPrefix }}.{{ c.Route }}", $"'{{ c.Name }}' yalnızca {{ c.FromText }} durumunda yapılabilir (şu an: {Durum}).");
+
+            var sonuc = Result.Success();
+            {{ c.Name }}Kurallari(ref sonuc);
+            if (sonuc.IsFailure)
+                return sonuc;
+
+            Durum = {{ e.StateEnum }}.{{ c.To }};
+            {{ c.Name }}Sonrasi();
+            return Result.Success();
+        }
+
+        /// <summary>'{{ c.Name }}' öncesi iş kuralları; <paramref name="sonuc"/> başarısız yapılırsa komut durur.</summary>
+        partial void {{ c.Name }}Kurallari(ref Result sonuc);
+
+        /// <summary>Durum {{ c.To }} olduktan sonra, aynı kayıt işleminde çalışır.</summary>
+        partial void {{ c.Name }}Sonrasi();
+
+{{~ end ~}}
+        private void Yaz({{ e.ParamList }})
+        {
+{{~ for f in e.Fields ~}}
+            {{ f.Name }} = {{ f.ParamName }};
+{{~ end ~}}
+        }
+{{~ if e.HasLines ~}}
+
+        private void SatirlariYaz(IEnumerable<{{ e.Lines.Name }}Girdisi> satirlar)
+        {
+            _satirlar.Clear();
+            var sira = 1;
+            foreach (var satir in satirlar)
+            {
+                _satirlar.Add(new {{ e.Lines.Name }}(Id, sira++, satir));
+            }
+        }
+{{~ end ~}}
+    }
+{{~ if e.HasLines ~}}
+{{~ l = e.Lines ~}}
+
+    /// <summary>{{ l.Name }} girdisi (oluşturma/güncelleme).</summary>
+    internal sealed record {{ l.Name }}Girdisi({{ l.RequestParams }});
+
+    /// <summary>{{ if l.Description }}{{ l.Description }}{{ else }}{{ e.Name }} satırı.{{ end }} Yalnızca belge üzerinden değişir.</summary>
+    internal sealed partial class {{ l.Name }} : Entity
+    {
+        /// <summary>EF Core için.</summary>
+        private {{ l.Name }}()
+        {
+        }
+
+        public {{ l.Name }}(Guid baslikId, int sira, {{ l.Name }}Girdisi girdi)
+        {
+            {{ l.HeaderFk }} = baslikId;
+            Sira = sira;
+{{~ for f in l.Fields ~}}
+            {{ f.Name }} = girdi.{{ f.Name }};
+{{~ end ~}}
+        }
+
+        public Guid {{ l.HeaderFk }} { get; private set; }
+
+        public int Sira { get; private set; }
+
+{{~ for f in l.Fields ~}}
+{{~ if f.Description ~}}
+        /// <summary>{{ f.Description }}</summary>
+{{~ end ~}}
+        public {{ f.EntityType }} {{ f.Name }} { get; private set; }{{ f.Initializer }}
+
+{{~ end ~}}
+    }
+{{~ end ~}}
+}

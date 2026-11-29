@@ -17,7 +17,69 @@ namespace OzFw.ScribanCodeGen.Model
         /// <summary>Üretilecek C# kodunun kök namespace'i. Verilmezse "USBS".</summary>
         public string? NamespaceRoot { get; set; }
 
+        /// <summary>Şablon paketi: classic-usbs (varsayılan, mevcut USBS düzeni) ya da modular-rest (OzFw.Modular).</summary>
+        public string? Pack { get; set; }
+
+        /// <summary>Kullanıcıya görünen modül adı, ör. "Stok Yönetimi".</summary>
+        public string? DisplayName { get; set; }
+
+        /// <summary>Contracts'ı kullanılan modüller. Modüller arası <c>ref</c> yalnızca bu listedeki modüllere verilebilir.</summary>
+        public List<string>? DependsOn { get; set; }
+
+        /// <summary>Modülün izinleri. Kod modül adı olmadan yazılır ("kart.okuma"); tam kod "stok.kart.okuma" olur.</summary>
+        public List<PermissionModel>? Permissions { get; set; }
+
         public List<EntityModel> Entities { get; set; } = new();
+    }
+
+    public sealed class PermissionModel
+    {
+        public string Code { get; set; } = "";
+        public string? DisplayName { get; set; }
+    }
+
+    /// <summary>Aggregate türü: ne üretileceğini belirler.</summary>
+    public static class EntityKinds
+    {
+        /// <summary>Tanım tablosu: tam CRUD.</summary>
+        public const string Tanim = "tanim";
+
+        /// <summary>Belge: başlık + satır, durum makinesi, komutlar (onayla, iptal...), olay yayını.</summary>
+        public const string Belge = "belge";
+
+        /// <summary>Defter: yalnızca ekleme (append-only); güncelleme/silme ucu üretilmez.</summary>
+        public const string Defter = "defter";
+
+        public static readonly IReadOnlyList<string> All = new[] { Tanim, Belge, Defter };
+    }
+
+    public sealed class CommandModel
+    {
+        /// <summary>Komut adı (PascalCase), ör. "Onayla". Uç: POST .../{id}/onayla</summary>
+        public string Name { get; set; } = "";
+
+        /// <summary>Komutun çalışabileceği durumlar.</summary>
+        public List<string> From { get; set; } = new();
+
+        /// <summary>Komut sonrası durum.</summary>
+        public string To { get; set; } = "";
+
+        /// <summary>Gereken izin (modül izinlerinden). Verilmezse aggregate'in yazma izni.</summary>
+        public string? Permission { get; set; }
+
+        /// <summary>Komut başarılı olunca outbox'a yazılan entegrasyon olayı (Contracts'ta üretilir).</summary>
+        public string? Raises { get; set; }
+
+        public string? Description { get; set; }
+    }
+
+    public sealed class UiModel
+    {
+        /// <summary>Lookup/AutoComplete'te görünen alan.</summary>
+        public string? Display { get; set; }
+
+        /// <summary>Liste ekranındaki kolonlar.</summary>
+        public List<string>? List { get; set; }
     }
 
     public sealed class EntityModel
@@ -32,6 +94,32 @@ namespace OzFw.ScribanCodeGen.Model
         public string? DbSetName { get; set; }
 
         public string? Description { get; set; }
+
+        /// <summary>tanim (varsayılan), belge, defter. Bkz. <see cref="EntityKinds"/>.</summary>
+        public string? Kind { get; set; }
+
+        /// <summary>REST kaynak adı (modular-rest), ör. "birimler". Verilmezse DbSetName'in kebab-case hali.</summary>
+        public string? Route { get; set; }
+
+        /// <summary>Tekil olması gereken alanlar: "Kod" ya da bileşik "DepoId+Kod". Silinmiş kayıtlar sayılmaz.</summary>
+        public List<string>? Unique { get; set; }
+
+        /// <summary>Okuma (GET) uçlarının izni (modül izinlerinden).</summary>
+        public string? ReadPermission { get; set; }
+
+        /// <summary>Yazma (POST/PUT/DELETE) uçlarının izni.</summary>
+        public string? WritePermission { get; set; }
+
+        /// <summary>Yalnızca belge: satır varlığı. Başlığa FK'sı ve sıra numarası otomatik eklenir.</summary>
+        public EntityModel? Lines { get; set; }
+
+        /// <summary>Yalnızca belge: durumlar. İlk durum başlangıç durumudur; belge yalnızca bu durumda düzenlenir/silinir.</summary>
+        public List<string>? States { get; set; }
+
+        /// <summary>Yalnızca belge: durum geçişi yapan komutlar.</summary>
+        public List<CommandModel>? Commands { get; set; }
+
+        public UiModel? Ui { get; set; }
 
         /// <summary>
         /// Entity'ye özgü alanlar. BaseEntity alanları (Id, OlusturanKisi, OlusturulmaTarihi, DegistirenKisi,
@@ -63,6 +151,12 @@ namespace OzFw.ScribanCodeGen.Model
 
         /// <summary>DTO tarafındaki ad farklıysa (entity'de [DtoField] üretilir).</summary>
         public string? DtoName { get; set; }
+
+        /// <summary>
+        /// Referans: "Birim" (aynı modül → ilişki/FK) ya da "Organizasyon.Depo" (başka modül → FK üretilmez, yalnızca
+        /// Guid alanı ve doğrulama kancası; modül dependsOn'da olmalı). Tip verilmezse Guid olur.
+        /// </summary>
+        public string? Ref { get; set; }
 
         public string? Description { get; set; }
     }

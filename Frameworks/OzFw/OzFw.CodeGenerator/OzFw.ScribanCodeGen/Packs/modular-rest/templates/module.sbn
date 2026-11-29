@@ -1,0 +1,50 @@
+using FluentValidation;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using OzFw.Modular.Modules;
+using OzFw.Modular.Persistence;
+using {{ v.ns }}.Application;
+using {{ v.ns }}.Contracts;
+using {{ v.ns }}.Infrastructure;
+
+namespace {{ v.ns }}
+{
+    /// <summary>
+    /// {{ m.DisplayNameSummary }} modülü. Host bu sınıfı modül listesine ekler (tek süreç ya da ayrı servis).
+    /// Elle yazılan kayıtlar {{ m.ModuleClass }}.cs dosyasındaki partial metotlardadır.
+    /// </summary>
+    public sealed partial class {{ m.ModuleClass }} : IOzFwModule
+    {
+        public string Name => "{{ m.Name }}";
+
+        public string DisplayName => "{{ m.DisplayNameLiteral }}";
+
+        public string Schema => {{ m.DbContextClass }}.SchemaName;
+
+        public IReadOnlyList<string> DependsOn => [{{ m.DependsOnLiteral }}];
+
+        public string? RoutePrefix => "{{ m.RoutePrefix }}";
+
+        public void Register(IServiceCollection services, IConfiguration configuration)
+        {
+            services.AddModuleDbContext<{{ m.DbContextClass }}>(this, options => ConfigureDatabase(options, configuration));
+            services.AddValidatorsFromAssemblyContaining<{{ m.ModuleClass }}>(includeInternalTypes: true);
+            services.AddOzFwExternalReferences();
+            services.AddPermissionDefinitions({{ m.PermissionsClass }}.All);
+{{~ for x in m.Entities ~}}
+            services.AddScoped<{{ x.Name }}Servisi>();
+{{~ end ~}}
+
+            RegisterModule(services, configuration);
+        }
+
+        public Task InitializeAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+            services.MigrateModuleAsync<{{ m.DbContextClass }}>(cancellationToken);
+
+        /// <summary>Veritabanı konvansiyonları (bağlantı adı, outbox işleyicisi, sağlayıcı...).</summary>
+        partial void ConfigureDatabase(ModuleDbContextOptions options, IConfiguration configuration);
+
+        /// <summary>Elle yazılan kayıtlar: olay tüketicileri, ek servisler, modüller arası doğrulayıcılar.</summary>
+        partial void RegisterModule(IServiceCollection services, IConfiguration configuration);
+    }
+}

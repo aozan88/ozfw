@@ -23,8 +23,20 @@ public sealed class ModuleDbContextOptions
 
     public bool AddHealthCheck { get; set; } = true;
 
-    /// <summary>Sağlayıcıyı değiştirir (test, başka veritabanı). Null ise Npgsql ve çözülen bağlantı dizesi.</summary>
+    /// <summary>
+    /// Sağlayıcıyı değiştirir (test, başka veritabanı). Null ise DI'daki <see cref="IModuleDatabaseProvider"/>,
+    /// o da yoksa Npgsql ve çözülen bağlantı dizesi.
+    /// </summary>
     public Action<IServiceProvider, DbContextOptionsBuilder>? UseDatabase { get; set; }
+}
+
+/// <summary>
+/// Host düzeyinde veritabanı sağlayıcısı seçimi: kayıtlıysa tüm modül DbContext'leri bunu kullanır (ör. testlerde
+/// EF InMemory). Modül kodu (üretilmiş olanlar dahil) değişmeden sağlayıcı değiştirilebilir.
+/// </summary>
+public interface IModuleDatabaseProvider
+{
+    void Configure(string moduleName, string schema, DbContextOptionsBuilder options);
 }
 
 public static class PersistenceExtensions
@@ -54,6 +66,10 @@ public static class PersistenceExtensions
             if (settings.UseDatabase is not null)
             {
                 settings.UseDatabase(sp, options);
+            }
+            else if (sp.GetService<IModuleDatabaseProvider>() is { } provider)
+            {
+                provider.Configure(moduleName, schema, options);
             }
             else
             {
@@ -111,6 +127,12 @@ public static class PersistenceExtensions
         }
 
         var context = services.GetRequiredService<TContext>();
+        if (!context.Database.IsRelational())
+        {
+            // InMemory gibi ilişkisel olmayan sağlayıcılarda migration yoktur
+            return;
+        }
+
         var pending = (await context.Database.GetPendingMigrationsAsync(ct)).ToList();
         if (pending.Count == 0)
         {
