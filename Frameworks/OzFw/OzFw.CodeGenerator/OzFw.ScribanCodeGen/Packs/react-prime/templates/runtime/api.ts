@@ -96,10 +96,13 @@ export async function istek<T>(yontem: "GET" | "POST" | "PUT" | "DELETE", yol: s
   throw new ApiHatasi(zarf?.message ?? zarf?.title ?? durumMesaji(yanit.status), yanit.status, zarf?.errors ?? {});
 }
 
+/** Liste filtresi (sorgu dizesi): `ara` metin araması, diğerleri alan filtresi (`<Varlık>Filtresi`). */
+export type ListeFiltresi = Record<string, string | number | boolean | null | undefined>;
+
 /** Bir aggregate'in REST uçları (modular-rest): liste, detay, oluştur, güncelle, sil, komut. */
 export interface Kaynak<TListe, TDetay, TKaydet> {
   yol: string;
-  listele: (s: SayfaIstegi) => Promise<Sayfa<TListe>>;
+  listele: (s: SayfaIstegi, filtre?: ListeFiltresi) => Promise<Sayfa<TListe>>;
   getir: (id: string) => Promise<TDetay>;
   olustur: (govde: TKaydet) => Promise<TDetay>;
   guncelle: (id: string, govde: TKaydet) => Promise<TDetay>;
@@ -111,8 +114,8 @@ export interface Kaynak<TListe, TDetay, TKaydet> {
 }
 
 export function kaynak<TListe extends { id: string }, TDetay = TListe, TKaydet = unknown>(yol: string): Kaynak<TListe, TDetay, TKaydet> {
-  const listele = (s: SayfaIstegi) =>
-    istek<Sayfa<TListe>>("GET", yol, undefined, { page: s.page, pageSize: s.pageSize, sort: s.sort, desc: s.desc || undefined });
+  const listele = (s: SayfaIstegi, filtre?: ListeFiltresi) =>
+    istek<Sayfa<TListe>>("GET", yol, undefined, { page: s.page, pageSize: s.pageSize, sort: s.sort, desc: s.desc || undefined, ...filtre });
   return {
     yol,
     listele,

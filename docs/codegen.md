@@ -35,6 +35,7 @@ dotnet tool install --global OzFw.Tool --add-source artifacts/nupkg
 | `ozfw gen [seçenekler]` | Üretim. `--model`/`--topology` verilmezse `<root>/ozfw.topology.yaml`, sonra `<root>/model/ozfw.topology.yaml` |
 | `ozfw check [seçenekler]` | `gen --check`: üretim güncel değilse 3 ile çıkar (CI) |
 | `ozfw import --from-db ...` | Veritabanından taslak model (aşağıda) |
+| `ozfw parola-ozeti <parola>` | Basit kimlik (`Kimlik:Kullanicilar`) için parola özeti |
 | `ozfw --version`, `ozfw help` | Sürüm, komut listesi (argümansız çalıştırma da yardım gösterir) |
 
 Yeni bir çözümde tipik akış:
@@ -332,6 +333,11 @@ Uçlar (`/api/<m>/<route>`):
 | `defter` | `GET`, `GET {id}`, `POST`, `POST {id}/ters-kayit` | Güncelleme/silme yok; düzeltme ters kayıtla (decimal alanlar eksi, `TersKaydiId`; bir kayıt bir kez, ters kayıt hiç çevrilemez — `409`). Her eklemede projeksiyonlar güncellenir |
 | projeksiyon | `GET /<route>?<by alanları>` | Salt okunur, sayfalı; `by` alanlarıyla süzülür (ör. `/api/stok/stok-bakiyeler?stokKartiId=...`) |
 
+**Liste filtresi:** her aggregate'in `GET` ucu `<Varlık>Filtresi`'ni sorgu dizesinden bağlar: `ara` (metin alanlarında,
+numaralı belgede numarada da; büyük/küçük harf duyarsız, Türkçe `I/ı` dahil), referans ve evet/hayır alanlarında eşitlik
+(`?birimId=...&aktif=true`), tarih alanlarında aralık (`?tarihBaslangic=2026-01-01&tarihBitis=2026-12-31`), belgede durum
+(`?durum=Onayli`). Servisteki eski `ListeleAsync(istek, ct)` imzası korunur.
+
 İzinler `[HasPermission(<M>Permissions.X)]` olarak uçlara konur (okuma/yazma ve komut başına). Modüller arası `ref`:
 her modül kendi aggregate'leri için `<M>ReferenceValidator` (`IExternalReferenceValidator`) kaydeder; aynı süreçte
 `ref(Organizasyon.Depo)` alanını Organizasyon modülü doğrular. Hedef modül host'ta yoksa (ya da ayrı serviste ve henüz
@@ -421,9 +427,14 @@ Etiketler Türkçe karakter içeremeyeceği için addan türetilir (`KdvOrani` �
 doğrusu `ui.title`, `ui.item`, `ui.labels` (alan, `Numara`, `Durum`, durum ve komut adları) ve projeksiyonda `title` ile
 verilir. Tipler OpenAPI'den değil modelden üretilir: çalışan backend gerekmez ve backend DTO'larıyla aynı kaynaktan gelir.
 
-Şimdilik üretilmeyenler: liste filtresi / arama (`ApplyQuery` backend ucuyla birlikte), giriş sayfası ve kimlik modülü
-bağlantısı (`ayarlar.ts`'te `token()` / `izinler()`), sayfalar için ayrıntılı özelleştirme yuvaları (ek kolon, ek alan),
-kendi API'si olmayan (classic-usbs) modüller için ön yüz, e2e testleri.
+**Liste filtresi ve giriş:** liste sayfalarında arama kutusu (yazmayı bitirince `?ara=`) ve filtre satırı (referans
+alanları lookup, evet/hayır, tarih aralığı, belge durumu) backend filtresine bağlıdır. `/giris` sayfası kullanıcı adı ve
+parolayı `ayarlar.girisAdresi`'ne (varsayılan `POST /api/auth/giris`) gönderir; dönen token ve izinler saklanır, menü ve
+düğmeler izinlere göre gizlenir, "Çıkış" oturumu kapatır. Geliştirme dışında oturum yoksa giriş sayfasına yönlendirir;
+geliştirmede "Geliştirici olarak devam et" `/api/dev/token`'ı kullanır.
+
+Şimdilik üretilmeyenler: sayfalar için ayrıntılı özelleştirme yuvaları (ek kolon, ek alan), kendi API'si olmayan
+(classic-usbs) modüller için ön yüz, e2e testleri.
 
 ## Topoloji ve host'lar
 
@@ -462,6 +473,14 @@ Contracts çağrısı HTTP istemcisi, olaylar broker gerektirir: Aşama 5b). Ça
 | `<proje>.csproj`, `Program.cs` | bir kez (size ait) | OzFw.Modular altyapısı bir kez: hata yönetimi, JWT + izinler, modül başına OpenAPI (`/openapi/<modül>.json`, geliştirmede `/scalar`), `/health`, modüllerin bağımlılık sıralı başlatılması |
 | `appsettings.json` | bir kez | `ConnectionStrings:Default`, `Jwt` (üretimde `SecretKey` verilmezse açılışta hata) |
 | `appsettings.Development.json`, `Properties/launchSettings.json` | bir kez | Yerel PostgreSQL (`Database=<kök>`), geliştirme anahtarı, `Database:CreateTablesWithoutMigrations=true`, port |
+
+**Basit kimlik (her ortamda):** `AddOzFwConfigurationIdentity` + `POST /api/auth/giris`: kullanıcılar
+`Kimlik:Kullanicilar` yapılandırmasından (`KullaniciAdi`, `ParolaOzeti`, `Izinler`); parola özeti `ozfw parola-ozeti
+<parola>` ile üretilir (ASP.NET Core Identity biçimi), düz parola yazılmaz. Gerçek bir kimlik modülü bağlanınca kaldırılır.
+
+```json
+"Kimlik": { "Kullanicilar": [ { "KullaniciAdi": "ayse", "ParolaOzeti": "AQAAAAIAAYag...", "Izinler": ["stok.tanim.okuma"] } ] }
+```
 
 Geliştirmede (yalnızca `Development` ortamı):
 - `AddOzFwDevelopmentIdentity()` herkese tüm izinleri (`*`) verir; `POST /api/dev/token` geliştirici JWT'si üretir. Üretilen

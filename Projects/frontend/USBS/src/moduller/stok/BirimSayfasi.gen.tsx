@@ -3,14 +3,19 @@
 //     Özelleştirme: src/routes altındaki sayfa dosyası (bir kez oluşturulur, size aittir) bu bileşeni sarar.
 // </auto-generated>
 // Birimler (tanim) sayfası. Özelleştirme: src/routes/stok/birimler.tsx
-import type { AlanTanimi } from "@/ozfw/alanlar.gen";
+import { evetHayirSecimleri, type AlanTanimi } from "@/ozfw/alanlar.gen";
 import { TanimSayfasi, type SayfaOzellikleri } from "@/ozfw/sayfalar.gen";
-import { birimler, birimGovdesi, type BirimDto } from "./api.gen";
+import { birimler, birimGovdesi, type BirimDto, type BirimFiltresi } from "./api.gen";
 
 export const birimAlanlari: AlanTanimi<BirimDto>[] = [
   { ad: "kod", etiket: "Kod", tip: "metin", zorunlu: true, azami: 20, siralama: "kod" },
   { ad: "ad", etiket: "Ad", tip: "metin", zorunlu: true, azami: 100, siralama: "ad" },
   { ad: "aktif", etiket: "Aktif", tip: "onay", siralama: "aktif" },
+];
+
+/** Liste filtreleri (arama kutusunun yanında). */
+export const birimFiltreleri: AlanTanimi<BirimFiltresi>[] = [
+  { ad: "aktif", etiket: "Aktif", tip: "secim", secimler: evetHayirSecimleri },
 ];
 
 export function BirimSayfasi(props: SayfaOzellikleri) {
@@ -22,6 +27,8 @@ export function BirimSayfasi(props: SayfaOzellikleri) {
       alanlar={birimAlanlari}
       kolonlar={["kod", "ad", "aktif"]}
       govde={birimGovdesi}
+      arama
+      filtreler={birimFiltreleri}
       okumaIzni={"stok.tanim.okuma"}
       yazmaIzni={"stok.tanim.yazma"}
       {...props}

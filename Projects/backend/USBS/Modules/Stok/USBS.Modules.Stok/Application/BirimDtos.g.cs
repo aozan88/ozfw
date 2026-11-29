@@ -11,4 +11,7 @@ namespace USBS.Modules.Stok.Application
 
     /// <summary>Birim oluşturma/güncelleme isteği.</summary>
     public sealed record BirimKaydet(string Kod, string Ad, bool Aktif);
+
+    /// <summary>Birim liste filtresi (sorgu dizesi): Ara metin alanlarında arar; diğerleri eşitlik ya da aralık.</summary>
+    public sealed record BirimFiltresi(string? Ara = null, bool? Aktif = null);
 }

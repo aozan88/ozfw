@@ -22,8 +22,8 @@ namespace USBS.Modules.Stok.Api
     {
         [HttpGet]
         [HasPermission(StokPermissions.TanimOkuma)]
-        public async Task<ActionResult<ApiResponse<PagedResult<BirimDto>>>> Listele([FromQuery] PageRequest istek, CancellationToken ct) =>
-            OkResponse(await servis.ListeleAsync(istek, ct));
+        public async Task<ActionResult<ApiResponse<PagedResult<BirimDto>>>> Listele([FromQuery] PageRequest istek, [FromQuery] BirimFiltresi filtre, CancellationToken ct) =>
+            OkResponse(await servis.ListeleAsync(istek, filtre, ct));
 
         [HttpGet("{id:guid}")]
         [HasPermission(StokPermissions.TanimOkuma)]

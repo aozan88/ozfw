@@ -26,9 +26,27 @@ namespace USBS.Modules.Stok.Application
 
         private static readonly Func<StokHareket, StokHareketDto> Donustur = Projeksiyon.Compile();
 
-        public async Task<PagedResult<StokHareketDto>> ListeleAsync(PageRequest istek, CancellationToken ct)
+        public Task<PagedResult<StokHareketDto>> ListeleAsync(PageRequest istek, CancellationToken ct) => ListeleAsync(istek, new StokHareketFiltresi(), ct);
+
+        /// <summary>Sayfalı, sıralı ve filtreli liste (filtre: ?ara=...&amp;alan=... sorgu dizesinden).</summary>
+        public async Task<PagedResult<StokHareketDto>> ListeleAsync(PageRequest istek, StokHareketFiltresi filtre, CancellationToken ct)
         {
             var sorgu = db.StokHareketler.AsNoTracking();
+            if (!string.IsNullOrWhiteSpace(filtre.Ara))
+            {
+                var ara = filtre.Ara.Trim().ToLowerInvariant();
+                var araBuyuk = filtre.Ara.Trim().ToUpperInvariant();
+                sorgu = sorgu.Where(x => (x.Aciklama != null && (x.Aciklama.ToLower().Contains(ara) || x.Aciklama.ToUpper().Contains(araBuyuk))));
+            }
+            if (filtre.StokKartiId is not null)
+                sorgu = sorgu.Where(x => x.StokKartiId == filtre.StokKartiId);
+            if (filtre.DepoId is not null)
+                sorgu = sorgu.Where(x => x.DepoId == filtre.DepoId);
+            if (filtre.TarihBaslangic is not null)
+                sorgu = sorgu.Where(x => x.Tarih >= filtre.TarihBaslangic);
+            if (filtre.TarihBitis is not null)
+                sorgu = sorgu.Where(x => x.Tarih <= filtre.TarihBitis);
+
             var toplam = await sorgu.CountAsync(ct);
             var kayitlar = await Sirala(sorgu, istek).Skip(istek.Skip).Take(istek.SafePageSize).Select(Projeksiyon).ToListAsync(ct);
             return new PagedResult<StokHareketDto>(kayitlar, toplam, istek.SafePage, istek.SafePageSize);

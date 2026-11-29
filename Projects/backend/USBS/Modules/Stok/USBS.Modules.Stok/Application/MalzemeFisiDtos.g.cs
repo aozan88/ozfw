@@ -20,4 +20,7 @@ namespace USBS.Modules.Stok.Application
 
     /// <summary>MalzemeFisi oluşturma/güncelleme isteği.</summary>
     public sealed record MalzemeFisiKaydet(DateOnly Tarih, Guid DepoId, string? Aciklama, IReadOnlyList<MalzemeFisiSatiriKaydet> Satirlar);
+
+    /// <summary>MalzemeFisi liste filtresi (sorgu dizesi): Ara metin alanlarında arar; diğerleri eşitlik ya da aralık.</summary>
+    public sealed record MalzemeFisiFiltresi(string? Ara = null, Guid? DepoId = null, DateOnly? TarihBaslangic = null, DateOnly? TarihBitis = null, MalzemeFisiDurumu? Durum = null);
 }

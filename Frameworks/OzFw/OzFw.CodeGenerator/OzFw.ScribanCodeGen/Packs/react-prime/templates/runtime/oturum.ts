@@ -28,3 +28,33 @@ export async function gelistirmeOturumu(yenile = false): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Kullanıcı adı ve parolayla giriş: ayarlar.girisAdresi (varsayılan OzFw.Modular yapılandırma kimliği, POST /api/auth/giris)
+ * { data: { accessToken, izinler } } döner; token ve izinler saklanır. Başarısızsa hata mesajıyla Error fırlatır.
+ */
+export async function girisYap(kullaniciAdi: string, parola: string): Promise<void> {
+  const yanit = await fetch(`${ayarlar.apiTabanAdresi}${ayarlar.girisAdresi}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ kullaniciAdi, parola }),
+  });
+  let zarf: { data?: { accessToken?: string; izinler?: string[] } | null; message?: string | null } | undefined;
+  try {
+    zarf = await yanit.json();
+  } catch {
+    zarf = undefined;
+  }
+  const token = zarf?.data?.accessToken;
+  if (!yanit.ok || !token) throw new Error(zarf?.message ?? `Giriş yapılamadı (${yanit.status}).`);
+  ayarlar.tokenKaydet(token);
+  ayarlar.izinleriKaydet(zarf?.data?.izinler ?? []);
+}
+
+export function cikisYap(): void {
+  ayarlar.oturumuKapat();
+}
+
+export function oturumAcik(): boolean {
+  return !!ayarlar.token();
+}

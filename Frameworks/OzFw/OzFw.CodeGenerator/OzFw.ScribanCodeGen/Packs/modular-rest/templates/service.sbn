@@ -33,9 +33,39 @@ namespace {{ v.ns }}.Application
             new {{ e.Name }}ListeDto({{ e.FullDtoArgsX }});
 {{~ end ~}}
 
-        public async Task<PagedResult<{{ e.ListDto }}>> ListeleAsync(PageRequest istek, CancellationToken ct)
+        public Task<PagedResult<{{ e.ListDto }}>> ListeleAsync(PageRequest istek, CancellationToken ct) => ListeleAsync(istek, new {{ e.FilterRecord }}(), ct);
+
+        /// <summary>Sayfalı, sıralı ve filtreli liste (filtre: ?ara=...&amp;alan=... sorgu dizesinden).</summary>
+        public async Task<PagedResult<{{ e.ListDto }}>> ListeleAsync(PageRequest istek, {{ e.FilterRecord }} filtre, CancellationToken ct)
         {
             var sorgu = db.{{ e.DbSetName }}.AsNoTracking();
+{{~ if e.HasSearch ~}}
+            if (!string.IsNullOrWhiteSpace(filtre.Ara))
+            {
+                var ara = filtre.Ara.Trim().ToLowerInvariant();
+                var araBuyuk = filtre.Ara.Trim().ToUpperInvariant();
+                sorgu = sorgu.Where(x => {{ e.SearchPredicate }});
+            }
+{{~ end ~}}
+{{~ for f in e.RefFilterFields ~}}
+            if (filtre.{{ f.Name }} is not null)
+                sorgu = sorgu.Where(x => x.{{ f.Name }} == filtre.{{ f.Name }});
+{{~ end ~}}
+{{~ for f in e.BoolFilterFields ~}}
+            if (filtre.{{ f.Name }} is not null)
+                sorgu = sorgu.Where(x => x.{{ f.Name }} == filtre.{{ f.Name }});
+{{~ end ~}}
+{{~ for f in e.DateFilterFields ~}}
+            if (filtre.{{ f.Name }}Baslangic is not null)
+                sorgu = sorgu.Where(x => x.{{ f.Name }} >= filtre.{{ f.Name }}Baslangic);
+            if (filtre.{{ f.Name }}Bitis is not null)
+                sorgu = sorgu.Where(x => x.{{ f.Name }} <= filtre.{{ f.Name }}Bitis);
+{{~ end ~}}
+{{~ if e.HasStates ~}}
+            if (filtre.Durum is not null)
+                sorgu = sorgu.Where(x => x.Durum == filtre.Durum);
+{{~ end ~}}
+
             var toplam = await sorgu.CountAsync(ct);
             var kayitlar = await Sirala(sorgu, istek).Skip(istek.Skip).Take(istek.SafePageSize).Select({{ if e.HasLines }}ListeProjeksiyonu{{ else }}Projeksiyon{{ end }}).ToListAsync(ct);
             return new PagedResult<{{ e.ListDto }}>(kayitlar, toplam, istek.SafePage, istek.SafePageSize);

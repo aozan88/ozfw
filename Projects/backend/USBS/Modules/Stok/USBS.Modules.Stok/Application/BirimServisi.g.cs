@@ -25,9 +25,21 @@ namespace USBS.Modules.Stok.Application
 
         private static readonly Func<Birim, BirimDto> Donustur = Projeksiyon.Compile();
 
-        public async Task<PagedResult<BirimDto>> ListeleAsync(PageRequest istek, CancellationToken ct)
+        public Task<PagedResult<BirimDto>> ListeleAsync(PageRequest istek, CancellationToken ct) => ListeleAsync(istek, new BirimFiltresi(), ct);
+
+        /// <summary>Sayfalı, sıralı ve filtreli liste (filtre: ?ara=...&amp;alan=... sorgu dizesinden).</summary>
+        public async Task<PagedResult<BirimDto>> ListeleAsync(PageRequest istek, BirimFiltresi filtre, CancellationToken ct)
         {
             var sorgu = db.Birimler.AsNoTracking();
+            if (!string.IsNullOrWhiteSpace(filtre.Ara))
+            {
+                var ara = filtre.Ara.Trim().ToLowerInvariant();
+                var araBuyuk = filtre.Ara.Trim().ToUpperInvariant();
+                sorgu = sorgu.Where(x => x.Kod.ToLower().Contains(ara) || x.Kod.ToUpper().Contains(araBuyuk) || x.Ad.ToLower().Contains(ara) || x.Ad.ToUpper().Contains(araBuyuk));
+            }
+            if (filtre.Aktif is not null)
+                sorgu = sorgu.Where(x => x.Aktif == filtre.Aktif);
+
             var toplam = await sorgu.CountAsync(ct);
             var kayitlar = await Sirala(sorgu, istek).Skip(istek.Skip).Take(istek.SafePageSize).Select(Projeksiyon).ToListAsync(ct);
             return new PagedResult<BirimDto>(kayitlar, toplam, istek.SafePage, istek.SafePageSize);

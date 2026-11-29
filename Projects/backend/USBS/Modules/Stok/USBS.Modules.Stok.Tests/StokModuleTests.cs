@@ -159,6 +159,34 @@ public sealed class StokModuleTests : IAsyncLifetime
 
     private Task<int> OutboxIsle() => _app.Services.GetRequiredService<OutboxProcessor<StokDbContext>>().ProcessBatchAsync(Ct);
 
+    [Fact]
+    public async Task Liste_arama_referans_evet_hayir_tarih_ve_durum_filtreleri()
+    {
+        var adet = await BirimOlustur("ADET");
+        var kg = await BirimOlustur("KG");
+        await Gonder<BirimDto>(HttpMethod.Put, $"/api/stok/birimler/{kg}", new BirimKaydet("KG", "Kilogram", false));
+        var vida = await KartOlustur("VIDA", adet);
+        await KartOlustur("SOMUN", adet);
+        await KartOlustur("UN", kg);
+
+        async Task<List<string>> Kodlar<T>(string url, Func<T, string> kod) =>
+            (await Gonder<PagedResult<T>>(HttpMethod.Get, url)).Body!.Data!.Items.Select(kod).Order().ToList();
+
+        Assert.Equal(["KG"], await Kodlar<BirimDto>("/api/stok/birimler?ara=kilo", b => b.Kod));     // ad'da, büyük/küçük harf duyarsız
+        Assert.Equal(["ADET"], await Kodlar<BirimDto>("/api/stok/birimler?aktif=true", b => b.Kod));
+        Assert.Equal(["SOMUN", "VIDA"], await Kodlar<StokKartiDto>($"/api/stok/stok-kartiler?birimId={adet}", k => k.Kod));
+        Assert.Equal(["VIDA"], await Kodlar<StokKartiDto>($"/api/stok/stok-kartiler?birimId={adet}&ara=vi", k => k.Kod));
+
+        var taslak = await FisOlustur(new MalzemeFisiSatiriKaydet(vida, 1m, adet));
+        var onayli = await FisOlustur(new MalzemeFisiSatiriKaydet(vida, 2m, adet));
+        Assert.Equal(HttpStatusCode.OK, (await Gonder<MalzemeFisiDto>(HttpMethod.Post, $"/api/stok/malzeme-fisleri/{onayli.Id}/onayla")).Status);
+
+        Assert.Equal([onayli.Numara], await Kodlar<MalzemeFisiListeDto>("/api/stok/malzeme-fisleri?durum=Onayli", f => f.Numara));
+        Assert.Equal([taslak.Numara], await Kodlar<MalzemeFisiListeDto>($"/api/stok/malzeme-fisleri?ara={taslak.Numara[^3..]}", f => f.Numara));   // numarada arama
+        Assert.Equal(2, (await Kodlar<MalzemeFisiListeDto>($"/api/stok/malzeme-fisleri?tarihBaslangic={Tarih:yyyy-MM-dd}&tarihBitis={Tarih:yyyy-MM-dd}&depoId={_depo}", f => f.Numara)).Count);
+        Assert.Empty(await Kodlar<MalzemeFisiListeDto>($"/api/stok/malzeme-fisleri?tarihBaslangic={Tarih.AddDays(1):yyyy-MM-dd}", f => f.Numara));
+    }
+
     private async Task<decimal> Bakiye(Guid kart)
     {
         using var scope = _app.Services.CreateScope();

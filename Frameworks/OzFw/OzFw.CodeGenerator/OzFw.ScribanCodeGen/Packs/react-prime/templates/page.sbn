@@ -1,8 +1,8 @@
 {{~ if e.IsBelge; comp = "BelgeSayfasi"; else if e.IsDefter; comp = "DefterSayfasi"; else; comp = "TanimSayfasi"; end ~}}
 // {{ e.Title }} ({{ e.Kind }}) sayfası. Özelleştirme: src/routes/{{ m.Kebab }}/{{ e.Route }}.tsx
-import type { AlanTanimi } from "@/ozfw/alanlar.gen";
+import {{ if e.HasBoolFilters }}{ evetHayirSecimleri, type AlanTanimi }{{ else }}type { AlanTanimi }{{ end }} from "@/ozfw/alanlar.gen";
 import { {{ comp }}, type SayfaOzellikleri } from "@/ozfw/sayfalar.gen";
-import { {{ e.TsResource }}, {{ e.TsGovde }}, type {{ e.Name }}Dto{{ if e.HasLines }}, type {{ e.Lines.Name }}Dto{{ end }}{{ if e.LocalSeceneklerTs != "" }}, {{ e.LocalSeceneklerTs }}{{ end }} } from "./api.gen";
+import { {{ e.TsResource }}, {{ e.TsGovde }}, type {{ e.Name }}Dto, type {{ e.FilterRecord }}{{ if e.HasLines }}, type {{ e.Lines.Name }}Dto{{ end }}{{ if e.LocalSeceneklerTs != "" }}, {{ e.LocalSeceneklerTs }}{{ end }} } from "./api.gen";
 {{~ for i in e.ExternalImports ~}}
 import { {{ i.Names }} } from "@/moduller/{{ i.Module }}/api.gen";
 {{~ end ~}}
@@ -21,6 +21,13 @@ export const {{ e.Lines.TsVar }}Alanlari: AlanTanimi<{{ e.Lines.Name }}Dto>[] = 
 ];
 {{~ end ~}}
 
+/** Liste filtreleri (arama kutusunun yanında). */
+export const {{ e.TsVar }}Filtreleri: AlanTanimi<{{ e.FilterRecord }}>[] = [
+{{~ for a in e.FilterAlanlarTs ~}}
+  {{ a }},
+{{~ end ~}}
+];
+
 export function {{ e.PageComponent }}(props: SayfaOzellikleri) {
   return (
     <{{ comp }}
@@ -30,6 +37,10 @@ export function {{ e.PageComponent }}(props: SayfaOzellikleri) {
       alanlar={{ "{" }}{{ e.TsVar }}Alanlari}
       kolonlar={{ "{" }}[{{ e.ListFieldsTs }}]}
       govde={{ "{" }}{{ e.TsGovde }}}
+{{~ if e.HasSearch ~}}
+      arama
+{{~ end ~}}
+      filtreler={{ "{" }}{{ e.TsVar }}Filtreleri}
 {{~ if e.IsBelge ~}}
       satirAlanlari={{ "{" }}{{ if e.HasLines }}{{ e.Lines.TsVar }}Alanlari{{ else }}[]{{ end }}}
       durumlar={{ "{" }}[{{ e.StatesArrayTs }}]}

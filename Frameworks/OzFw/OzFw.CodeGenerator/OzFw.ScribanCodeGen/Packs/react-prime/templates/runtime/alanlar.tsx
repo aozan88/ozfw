@@ -10,7 +10,19 @@ import type { Secenekler } from "./api.gen";
 import { evetHayir, isoTarih, sayi, tarih, tarihSaat, tarihten } from "./bicim.gen";
 import { useSecenekler } from "./sorgu.gen";
 
-export type AlanTipi = "metin" | "uzunMetin" | "sayi" | "onay" | "tarih" | "tarihSaat" | "referans" | "guid" | "ikili";
+export type AlanTipi = "metin" | "uzunMetin" | "sayi" | "onay" | "tarih" | "tarihSaat" | "referans" | "guid" | "ikili" | "secim";
+
+/** Sabit seçim listesi öğesi (durum, evet/hayır filtresi). */
+export interface Secim {
+  label: string;
+  value: string | boolean;
+}
+
+/** Evet/Hayır filtresi (boş: hepsi). */
+export const evetHayirSecimleri: Secim[] = [
+  { label: "Evet", value: true },
+  { label: "Hayır", value: false },
+];
 
 /** Bir DTO alanının ekran tanımı (modelden üretilir). */
 export interface AlanTanimi<T> {
@@ -26,6 +38,8 @@ export interface AlanTanimi<T> {
   siralama?: string;
   /** Referans alanı: lookup kaynağı. */
   secenekler?: Secenekler;
+  /** Seçim alanı: sabit seçenekler. */
+  secimler?: Secim[];
 }
 
 type Kayit = Record<string, unknown>;
@@ -66,6 +80,8 @@ export function Hucre<T>({ alan, kayit }: { alan: AlanTanimi<T>; kayit: T }): Re
       return tarihSaat(d as string | null);
     case "ikili":
       return d ? "(veri)" : "";
+    case "secim":
+      return alan.secimler?.find((s) => s.value === d)?.label ?? (d === null || d === undefined ? "" : String(d));
     default:
       return d === null || d === undefined ? "" : String(d);
   }
@@ -127,6 +143,18 @@ export function AlanGirdisi<T>({ alan, kayit, degisti, salt }: { alan: AlanTanim
       );
     case "referans":
       return <Referans kaynak={alan.secenekler} deger={d} degisti={ata} salt={salt} />;
+    case "secim":
+      return (
+        <Dropdown
+          value={d ?? null}
+          options={alan.secimler ?? []}
+          onChange={(e) => ata(e.value ?? null)}
+          showClear
+          disabled={salt}
+          placeholder="Hepsi"
+          className="w-full"
+        />
+      );
     case "ikili":
       return <span className="text-500">İkili veri bu formda düzenlenmez.</span>;
     default:

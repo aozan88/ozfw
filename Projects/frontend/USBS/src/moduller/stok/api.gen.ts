@@ -20,6 +20,12 @@ export interface BirimKaydet {
   aktif: boolean;
 }
 
+/** Liste filtresi (sorgu dizesi; backend'de BirimFiltresi). */
+export type BirimFiltresi = {
+  ara?: string | null;
+  aktif?: boolean | null;
+};
+
 export const birimler = kaynak<BirimDto, BirimDto, BirimKaydet>("/api/stok/birimler");
 
 /** Lookup (ref alanları için): ad gösterilir. */
@@ -76,6 +82,15 @@ export interface MalzemeFisiKaydet {
   satirlar: MalzemeFisiSatiriKaydet[];
 }
 
+/** Liste filtresi (sorgu dizesi; backend'de MalzemeFisiFiltresi). */
+export type MalzemeFisiFiltresi = {
+  ara?: string | null;
+  depoId?: string | null;
+  tarihBaslangic?: string | null;
+  tarihBitis?: string | null;
+  durum?: MalzemeFisiDurumu | null;
+};
+
 export const malzemeFisiler = kaynak<MalzemeFisiListeDto, MalzemeFisiDto, MalzemeFisiKaydet>("/api/stok/malzeme-fisleri");
 
 /** Lookup (ref alanları için): numara gösterilir. */
@@ -120,6 +135,15 @@ export interface StokHareketKaydet {
   aciklama: string | null;
 }
 
+/** Liste filtresi (sorgu dizesi; backend'de StokHareketFiltresi). */
+export type StokHareketFiltresi = {
+  ara?: string | null;
+  stokKartiId?: string | null;
+  depoId?: string | null;
+  tarihBaslangic?: string | null;
+  tarihBitis?: string | null;
+};
+
 export const stokHareketler = kaynak<StokHareketDto, StokHareketDto, StokHareketKaydet>("/api/stok/hareketler");
 
 /** Lookup (ref alanları için): id gösterilir. */
@@ -158,6 +182,12 @@ export interface StokKartiKaydet {
   kdvOrani: number;
   aciklama: string | null;
 }
+
+/** Liste filtresi (sorgu dizesi; backend'de StokKartiFiltresi). */
+export type StokKartiFiltresi = {
+  ara?: string | null;
+  birimId?: string | null;
+};
 
 export const stokKartiler = kaynak<StokKartiDto, StokKartiDto, StokKartiKaydet>("/api/stok/stok-kartiler");
 

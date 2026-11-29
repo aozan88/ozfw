@@ -25,9 +25,21 @@ namespace USBS.Modules.Stok.Application
 
         private static readonly Func<StokKarti, StokKartiDto> Donustur = Projeksiyon.Compile();
 
-        public async Task<PagedResult<StokKartiDto>> ListeleAsync(PageRequest istek, CancellationToken ct)
+        public Task<PagedResult<StokKartiDto>> ListeleAsync(PageRequest istek, CancellationToken ct) => ListeleAsync(istek, new StokKartiFiltresi(), ct);
+
+        /// <summary>Sayfalı, sıralı ve filtreli liste (filtre: ?ara=...&amp;alan=... sorgu dizesinden).</summary>
+        public async Task<PagedResult<StokKartiDto>> ListeleAsync(PageRequest istek, StokKartiFiltresi filtre, CancellationToken ct)
         {
             var sorgu = db.StokKartiler.AsNoTracking();
+            if (!string.IsNullOrWhiteSpace(filtre.Ara))
+            {
+                var ara = filtre.Ara.Trim().ToLowerInvariant();
+                var araBuyuk = filtre.Ara.Trim().ToUpperInvariant();
+                sorgu = sorgu.Where(x => x.Kod.ToLower().Contains(ara) || x.Kod.ToUpper().Contains(araBuyuk) || x.Ad.ToLower().Contains(ara) || x.Ad.ToUpper().Contains(araBuyuk) || (x.Aciklama != null && (x.Aciklama.ToLower().Contains(ara) || x.Aciklama.ToUpper().Contains(araBuyuk))));
+            }
+            if (filtre.BirimId is not null)
+                sorgu = sorgu.Where(x => x.BirimId == filtre.BirimId);
+
             var toplam = await sorgu.CountAsync(ct);
             var kayitlar = await Sirala(sorgu, istek).Skip(istek.Skip).Take(istek.SafePageSize).Select(Projeksiyon).ToListAsync(ct);
             return new PagedResult<StokKartiDto>(kayitlar, toplam, istek.SafePage, istek.SafePageSize);

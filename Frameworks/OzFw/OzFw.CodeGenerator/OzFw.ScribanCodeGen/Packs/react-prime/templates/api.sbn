@@ -56,6 +56,14 @@ export interface {{ e.Name }}Kaydet {
 {{~ end ~}}
 }
 
+
+/** Liste filtresi (sorgu dizesi; backend'de {{ e.FilterRecord }}). */
+export type {{ e.FilterRecord }} = {
+{{~ for l in e.FilterTypeLinesTs ~}}
+  {{ l }}
+{{~ end ~}}
+};
+
 export const {{ e.TsResource }} = kaynak<{{ e.ListDto }}, {{ e.Name }}Dto, {{ e.Name }}Kaydet>("/{{ m.RoutePrefix }}/{{ e.Route }}");
 
 /** Lookup (ref alanları için): {{ if e.DisplayTs }}{{ e.DisplayTs }}{{ else }}id{{ end }} gösterilir. */

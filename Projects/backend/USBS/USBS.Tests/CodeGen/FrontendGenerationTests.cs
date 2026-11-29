@@ -124,7 +124,7 @@ public class FrontendGenerationTests
         Assert.Contains("baslik={\"Cari hesap\"}", sayfa);
         Assert.Contains("etiket: \"Vergi dairesi adi\"", sayfa);
         Assert.Contains("{ ad: \"ustHesapId\", etiket: \"Ust hesap\", tip: \"referans\", siralama: \"usthesapid\", secenekler: cariHesapSecenekleri }", sayfa);
-        Assert.Contains("type CariHesapDto, cariHesapSecenekleri } from \"./api.gen\";", sayfa);   // kendine referans
+        Assert.Contains("type CariHesapDto, type CariHesapFiltresi, cariHesapSecenekleri } from \"./api.gen\";", sayfa);   // kendine referans
 
         var ex = Assert.Throws<ModelValidationException>(() => Modular("""
             module: Satis

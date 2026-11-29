@@ -11,4 +11,7 @@ namespace USBS.Modules.Organizasyon.Application
 
     /// <summary>Depo oluşturma/güncelleme isteği.</summary>
     public sealed record DepoKaydet(string Kod, string Ad, bool Aktif);
+
+    /// <summary>Depo liste filtresi (sorgu dizesi): Ara metin alanlarında arar; diğerleri eşitlik ya da aralık.</summary>
+    public sealed record DepoFiltresi(string? Ara = null, bool? Aktif = null);
 }

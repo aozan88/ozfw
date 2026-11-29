@@ -11,4 +11,7 @@ namespace USBS.Modules.Stok.Application
 
     /// <summary>StokKarti oluşturma/güncelleme isteği.</summary>
     public sealed record StokKartiKaydet(string Kod, string Ad, Guid BirimId, decimal KdvOrani, string? Aciklama);
+
+    /// <summary>StokKarti liste filtresi (sorgu dizesi): Ara metin alanlarında arar; diğerleri eşitlik ya da aralık.</summary>
+    public sealed record StokKartiFiltresi(string? Ara = null, Guid? BirimId = null);
 }

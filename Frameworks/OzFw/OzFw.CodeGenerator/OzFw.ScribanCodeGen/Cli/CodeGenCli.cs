@@ -29,6 +29,7 @@ namespace OzFw.ScribanCodeGen.Cli
               ozfw gen [seçenekler]                                          Üret (varsayılan: ./ozfw.topology.yaml ya da ./model/ozfw.topology.yaml)
               ozfw check [seçenekler]                                        Üretim güncel mi (CI; sapmada 3 ile çıkar)
               ozfw import --from-db <bağlantı | env:AD> [--out <klasör>]     Veritabanından taslak model
+              ozfw parola-ozeti <parola>                                     Kimlik:Kullanicilar için parola özeti
               ozfw --version
 
             Ayrıntılar: ozfw gen --help, ozfw import --help, ozfw init --help. Belge: docs/codegen.md
@@ -81,6 +82,8 @@ namespace OzFw.ScribanCodeGen.Cli
                     return Ok;
                 case "import":
                     return ImportCli.Run(args[1..], output, error);
+                case "parola-ozeti":
+                    return PasswordHash.Run(args[1..], output, error);
                 case "init":
                     return InitCli.Run(args[1..], output, error);
                 case "gen":

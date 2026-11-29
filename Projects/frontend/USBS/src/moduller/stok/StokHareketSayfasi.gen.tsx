@@ -5,7 +5,7 @@
 // Stok hareketleri (defter) sayfası. Özelleştirme: src/routes/stok/hareketler.tsx
 import type { AlanTanimi } from "@/ozfw/alanlar.gen";
 import { DefterSayfasi, type SayfaOzellikleri } from "@/ozfw/sayfalar.gen";
-import { stokHareketler, stokHareketGovdesi, type StokHareketDto, stokKartiSecenekleri } from "./api.gen";
+import { stokHareketler, stokHareketGovdesi, type StokHareketDto, type StokHareketFiltresi, stokKartiSecenekleri } from "./api.gen";
 import { depoSecenekleri } from "@/moduller/organizasyon/api.gen";
 
 export const stokHareketAlanlari: AlanTanimi<StokHareketDto>[] = [
@@ -17,6 +17,14 @@ export const stokHareketAlanlari: AlanTanimi<StokHareketDto>[] = [
   { ad: "aciklama", etiket: "Açıklama", tip: "metin", azami: 200, siralama: "aciklama" },
 ];
 
+/** Liste filtreleri (arama kutusunun yanında). */
+export const stokHareketFiltreleri: AlanTanimi<StokHareketFiltresi>[] = [
+  { ad: "stokKartiId", etiket: "Stok kartı", tip: "referans", secenekler: stokKartiSecenekleri },
+  { ad: "depoId", etiket: "Depo", tip: "referans", secenekler: depoSecenekleri },
+  { ad: "tarihBaslangic", etiket: "Tarih (başlangıç)", tip: "tarih" },
+  { ad: "tarihBitis", etiket: "Tarih (bitiş)", tip: "tarih" },
+];
+
 export function StokHareketSayfasi(props: SayfaOzellikleri) {
   return (
     <DefterSayfasi
@@ -26,6 +34,8 @@ export function StokHareketSayfasi(props: SayfaOzellikleri) {
       alanlar={stokHareketAlanlari}
       kolonlar={["tarih", "stokKartiId", "depoId", "miktar", "aciklama"]}
       govde={stokHareketGovdesi}
+      arama
+      filtreler={stokHareketFiltreleri}
       okumaIzni={"stok.fis.okuma"}
       yazmaIzni={"stok.fis.yazma"}
       {...props}

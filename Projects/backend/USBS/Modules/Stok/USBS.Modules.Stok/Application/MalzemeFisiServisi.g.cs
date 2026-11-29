@@ -31,9 +31,27 @@ namespace USBS.Modules.Stok.Application
         private static readonly Expression<Func<MalzemeFisi, MalzemeFisiListeDto>> ListeProjeksiyonu = x =>
             new MalzemeFisiListeDto(x.Id, x.Tarih, x.DepoId, x.Aciklama, x.Numara, x.Durum);
 
-        public async Task<PagedResult<MalzemeFisiListeDto>> ListeleAsync(PageRequest istek, CancellationToken ct)
+        public Task<PagedResult<MalzemeFisiListeDto>> ListeleAsync(PageRequest istek, CancellationToken ct) => ListeleAsync(istek, new MalzemeFisiFiltresi(), ct);
+
+        /// <summary>Sayfalı, sıralı ve filtreli liste (filtre: ?ara=...&amp;alan=... sorgu dizesinden).</summary>
+        public async Task<PagedResult<MalzemeFisiListeDto>> ListeleAsync(PageRequest istek, MalzemeFisiFiltresi filtre, CancellationToken ct)
         {
             var sorgu = db.MalzemeFisiler.AsNoTracking();
+            if (!string.IsNullOrWhiteSpace(filtre.Ara))
+            {
+                var ara = filtre.Ara.Trim().ToLowerInvariant();
+                var araBuyuk = filtre.Ara.Trim().ToUpperInvariant();
+                sorgu = sorgu.Where(x => (x.Aciklama != null && (x.Aciklama.ToLower().Contains(ara) || x.Aciklama.ToUpper().Contains(araBuyuk))) || x.Numara.ToLower().Contains(ara) || x.Numara.ToUpper().Contains(araBuyuk));
+            }
+            if (filtre.DepoId is not null)
+                sorgu = sorgu.Where(x => x.DepoId == filtre.DepoId);
+            if (filtre.TarihBaslangic is not null)
+                sorgu = sorgu.Where(x => x.Tarih >= filtre.TarihBaslangic);
+            if (filtre.TarihBitis is not null)
+                sorgu = sorgu.Where(x => x.Tarih <= filtre.TarihBitis);
+            if (filtre.Durum is not null)
+                sorgu = sorgu.Where(x => x.Durum == filtre.Durum);
+
             var toplam = await sorgu.CountAsync(ct);
             var kayitlar = await Sirala(sorgu, istek).Skip(istek.Skip).Take(istek.SafePageSize).Select(ListeProjeksiyonu).ToListAsync(ct);
             return new PagedResult<MalzemeFisiListeDto>(kayitlar, toplam, istek.SafePage, istek.SafePageSize);

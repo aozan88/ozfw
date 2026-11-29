@@ -21,8 +21,8 @@ namespace {{ v.ns }}.Api
 {{~ if e.ReadPermission ~}}
         [HasPermission({{ m.PermissionsClass }}.{{ e.ReadPermission }})]
 {{~ end ~}}
-        public async Task<ActionResult<ApiResponse<PagedResult<{{ e.ListDto }}>>>> Listele([FromQuery] PageRequest istek, CancellationToken ct) =>
-            OkResponse(await servis.ListeleAsync(istek, ct));
+        public async Task<ActionResult<ApiResponse<PagedResult<{{ e.ListDto }}>>>> Listele([FromQuery] PageRequest istek, [FromQuery] {{ e.FilterRecord }} filtre, CancellationToken ct) =>
+            OkResponse(await servis.ListeleAsync(istek, filtre, ct));
 
         [HttpGet("{id:guid}")]
 {{~ if e.ReadPermission ~}}
