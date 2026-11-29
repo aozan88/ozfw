@@ -27,6 +27,18 @@ namespace OzFw.ScribanCodeGen.Code
             "// </auto-generated>\n" +
             "#nullable enable\n\n";
 
+        /// <summary>Ön yüz (.ts/.tsx) üretim dosyalarının başlığı.</summary>
+        public const string GeneratedTsHeader =
+            GeneratedMarker + "\n" +
+            "//     OzFw.ScribanCodeGen tarafından modelden üretildi. Elle düzenlemeyin; değişiklikler yeniden üretimde kaybolur.\n" +
+            "//     Özelleştirme: src/routes altındaki sayfa dosyası (bir kez oluşturulur, size aittir) bu bileşeni sarar.\n" +
+            "// </auto-generated>\n";
+
+        private static string HeaderFor(string path) =>
+            path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) ? GeneratedHeader
+            : path.EndsWith(".ts", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".tsx", StringComparison.OrdinalIgnoreCase) ? GeneratedTsHeader
+            : "";
+
         /// <summary>classic-usbs paketiyle üretir (geriye uyum).</summary>
         public static IReadOnlyList<GeneratedFile> Generate(CodeGenModel model, int apiPort = DefaultApiPort) =>
             Generate(PackCatalog.Load(model.Pack ?? PackCatalog.DefaultPack), model, apiPort);
@@ -51,6 +63,7 @@ namespace OzFw.ScribanCodeGen.Code
                 {
                     "entity" => m.Entities.Where(e => output.Kinds == null || output.Kinds.Contains(e.Kind)).Cast<object?>().ToList(),
                     "consumer" => m.Consumers.Cast<object?>().ToList(),
+                    "projection" => m.Projections.Cast<object?>().ToList(),
                     _ => [null]
                 };
 
@@ -60,10 +73,10 @@ namespace OzFw.ScribanCodeGen.Code
                         continue;
 
                     var path = renderer.Inline(output.Path, e).Trim();
-                    var content = renderer.Render(output.Template, e);
+                    var content = output.Raw ? renderer.Raw(output.Template) : renderer.Render(output.Template, e);
                     files.Add(output.Scaffold
                         ? new GeneratedFile(path, content, Scaffold: true)
-                        : new GeneratedFile(path, (path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) ? GeneratedHeader : "") + content));
+                        : new GeneratedFile(path, HeaderFor(path) + content));
                 }
             }
 
@@ -112,6 +125,15 @@ namespace OzFw.ScribanCodeGen.Code
                 return NormalizeWhitespace(template.Render(Context(entity)));
             }
 
+            /// <summary>Şablonu olduğu gibi okur (templates/ altındaki tam dosya adı, uzantı dahil); satır sonları LF.</summary>
+            public string Raw(string name)
+            {
+                var path = Path.Combine(_pack.Directory, "templates", name);
+                if (!File.Exists(path))
+                    throw new FileNotFoundException($"Şablon bulunamadı: {path}");
+                return File.ReadAllText(path).Replace("\r\n", "\n").TrimEnd('\n') + "\n";
+            }
+
             public string Inline(string text, object? entity) => Parse(text, "pack.yaml").Render(Context(entity));
 
             public bool Condition(string expression, object? entity) =>
@@ -128,7 +150,7 @@ namespace OzFw.ScribanCodeGen.Code
             private TemplateContext Context(object? entity)
             {
                 var globals = new ScriptObject();
-                globals.Import(new { m = _module, e = entity as EntityView, h = entity as ConsumerView }, renamer: member => member.Name);
+                globals.Import(new { m = _module, e = entity as EntityView, h = entity as ConsumerView, p = entity as ProjectionView }, renamer: member => member.Name);
                 globals["v"] = _variables;
                 globals.Import("relroot", new Func<string, string>(RelativeRoot));
                 var context = new TemplateContext { MemberRenamer = member => member.Name, StrictVariables = true };

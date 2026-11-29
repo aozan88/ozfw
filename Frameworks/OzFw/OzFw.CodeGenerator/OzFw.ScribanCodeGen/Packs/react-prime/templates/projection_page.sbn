@@ -1,0 +1,26 @@
+// {{ p.Title }} (projeksiyon, salt okunur). Özelleştirme: src/routes/{{ m.Kebab }}/{{ p.Route }}.tsx
+import type { AlanTanimi } from "@/ozfw/alanlar.gen";
+import { ProjeksiyonSayfasi, type SayfaOzellikleri } from "@/ozfw/sayfalar.gen";
+import { {{ p.TsResource }}, type {{ p.Name }}Dto, type {{ p.Name }}Filtresi{{ if p.LocalSeceneklerTs != "" }}, {{ p.LocalSeceneklerTs }}{{ end }} } from "./api.gen";
+{{~ for i in p.ExternalImports ~}}
+import { {{ i.Names }} } from "@/moduller/{{ i.Module }}/api.gen";
+{{~ end ~}}
+
+const alanlar: AlanTanimi<{{ p.Name }}Dto>[] = [
+{{~ for f in p.By ~}}
+  {{ f.AlanTsFiltre }},
+{{~ end ~}}
+{{~ for f in p.Sum ~}}
+  {{ f.AlanTsFiltre }},
+{{~ end ~}}
+];
+
+const filtreler: AlanTanimi<{{ p.Name }}Filtresi>[] = [
+{{~ for f in p.By ~}}
+  {{ f.AlanTsFiltre }},
+{{~ end ~}}
+];
+
+export function {{ p.PageComponent }}(props: SayfaOzellikleri) {
+  return <ProjeksiyonSayfasi baslik={{ "{" }}{{ p.TitleTs }}} kaynak={{ "{" }}{{ p.TsResource }}} alanlar={alanlar} filtreler={filtreler} okumaIzni={{ "{" }}{{ p.ReadPermissionTs }}} {...props} />;
+}

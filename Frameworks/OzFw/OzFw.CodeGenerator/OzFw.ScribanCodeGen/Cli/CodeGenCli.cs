@@ -18,12 +18,12 @@ namespace OzFw.ScribanCodeGen.Cli
         /// <summary>--check: üretilmiş dosyalar modelle uyuşmuyor ya da elle değiştirilmiş.</summary>
         public const int Drift = 3;
 
-        private static readonly string[] Targets = { "sql", "code" };
+        private static readonly string[] Targets = { "sql", "code", "frontend" };
 
         private const string Usage = """
             Kullanım:
-              OzFw.ScribanCodeGen --model <dosya> [--root <klasör>] [--pack <ad|klasör>] [--only sql,code]
-                                  [--dry-run | --check] [--force] [--module <Ad>] [--schema <şema>]
+              OzFw.ScribanCodeGen --model <dosya> [--root <klasör>] [--pack <ad|klasör>] [--frontend <ad|klasör>]
+                                  [--only sql,code,frontend] [--dry-run | --check] [--force] [--module <Ad>] [--schema <şema>]
                                   [--namespace <Kök>] [--api-port <port>] [--no-sln] [--export-model <dosya.json>]
 
               --model         Model dosyası: .yaml/.yml (modül modeli), .json (ara model), .csv, .dbml (dbdiagram.io),
@@ -32,7 +32,8 @@ namespace OzFw.ScribanCodeGen.Cli
                               <root>/Projects/backend/<NamespaceRoot>/..., modular-rest: .../Modules/<Modül>/...)
               --pack          Şablon paketi: classic-usbs (varsayılan), modular-rest ya da pack.yaml içeren klasör.
                               Modeldeki 'pack' değerini geçersiz kılar
-              --only          Üretilecek hedefler, virgülle: sql, code. Varsayılan: paketin desteklediklerinin hepsi
+              --frontend      Ön yüz paketi (react-prime). Modeldeki 'frontend' değerini geçersiz kılar; verilmezse ön yüz üretilmez
+              --only          Üretilecek hedefler, virgülle: sql, code, frontend. Varsayılan: paketlerin desteklediklerinin hepsi
               --dry-run       Dosya yazmaz; nelerin yazılacağını listeler
               --check         Dosya yazmaz; üretim güncel değilse ya da üretilmiş dosya elle değiştirilmişse 3 ile çıkar (CI)
               --force         Elle değiştirilmiş (manifest/başlık uyuşmayan) üretim dosyalarının da üzerine yazar
@@ -92,16 +93,39 @@ namespace OzFw.ScribanCodeGen.Cli
 
             CodeGenModel model;
             PackDefinition pack;
+            PackDefinition? frontend = null;
             try
             {
                 model = ModelReaders.Load(modelPath, options.GetValueOrDefault("module"), options.GetValueOrDefault("schema"),
                     options.GetValueOrDefault("namespace"), options.GetValueOrDefault("pack"));
                 pack = PackCatalog.Load(model.Pack);
+                if (pack.Target != "backend")
+                    throw new ModelReadException($"'{pack.Name}' bir ön yüz paketi; 'pack' backend paketi olmalı, ön yüz 'frontend' ile verilir.");
+                if (options.GetValueOrDefault("frontend") is { Length: > 0 } frontendOption)
+                    model.Frontend = frontendOption.Trim();
+                if (model.Frontend != null)
+                {
+                    frontend = PackCatalog.Load(model.Frontend);
+                    if (frontend.Target != "frontend")
+                        throw new ModelReadException($"'{frontend.Name}' bir ön yüz paketi değil (target: {frontend.Target}).");
+                    if (frontend.Requires is { Count: > 0 } requires && !requires.Contains(pack.Name, StringComparer.OrdinalIgnoreCase))
+                        throw new ModelReadException($"'{frontend.Name}' ön yüz paketi '{pack.Name}' backend'iyle çalışmaz (desteklenen: {string.Join(", ", requires)}).");
+                }
             }
             catch (Exception ex) when (ex is ModelReadException or ModelValidationException)
             {
                 error.WriteLine($"{Path.GetFileName(modelPath)}: {ex.Message}");
                 return ModelError;
+            }
+
+            if (only.Contains("frontend") && frontend == null)
+            {
+                if (onlyGiven)
+                {
+                    error.WriteLine("Ön yüz paketi yok: modelde 'frontend: react-prime' yazın ya da --frontend <paket> verin.");
+                    return UsageError;
+                }
+                only.Remove("frontend");
             }
 
             if (only.Contains("sql") && !pack.Sql)
@@ -117,7 +141,7 @@ namespace OzFw.ScribanCodeGen.Cli
             var check = options.ContainsKey("check");
             var dryRun = check || options.ContainsKey("dry-run");
             var root = Path.GetFullPath(options.GetValueOrDefault("root") ?? Directory.GetCurrentDirectory());
-            output.WriteLine($"Model: {model.Module} ({model.Entities.Count} aggregate, şema '{model.DbSchema}', paket {pack.Name}) ← {Path.GetFileName(modelPath)}");
+            output.WriteLine($"Model: {model.Module} ({model.Entities.Count} aggregate, şema '{model.DbSchema}', paket {pack.Name}{(frontend != null && only.Contains("frontend") ? " + " + frontend.Name : "")}) ← {Path.GetFileName(modelPath)}");
 
             var force = options.ContainsKey("force");
             var apiPort = CSharpLayerGenerator.DefaultApiPort;
@@ -134,6 +158,8 @@ namespace OzFw.ScribanCodeGen.Cli
                     files.AddRange(PostgresDdlGenerator.Generate(model));
                 if (only.Contains("code"))
                     files.AddRange(CSharpLayerGenerator.Generate(pack, model, apiPort));
+                if (only.Contains("frontend"))
+                    files.AddRange(CSharpLayerGenerator.Generate(frontend!, model, apiPort));
             }
             catch (ModelValidationException ex)
             {
@@ -205,9 +231,10 @@ namespace OzFw.ScribanCodeGen.Cli
                 output.WriteLine($"  [{status}] {key}");
             }
 
-            // Önceki üretimde olup artık üretilmeyen dosyalar (model/paket değişti): silinmez, bildirilir
+            // Önceki üretimde olup artık üretilmeyen dosyalar (model/paket değişti): silinmez, bildirilir.
+            // --only ile hedeflerin bir kısmı üretildiyse diğer hedeflerin dosyaları yetim sayılmaz.
             var generated = new HashSet<string>(files.Select(f => f.RelativePath.Replace('\\', '/')), StringComparer.Ordinal);
-            foreach (var orphan in previous.Keys.Where(k => !generated.Contains(k)).ToList())
+            foreach (var orphan in previous.Keys.Where(k => !onlyGiven && !generated.Contains(k)).ToList())
             {
                 if (File.Exists(Path.Combine(root, orphan)))
                 {
@@ -287,7 +314,7 @@ namespace OzFw.ScribanCodeGen.Cli
         }
 
         private static readonly string[] GenerateFlags = ["dry-run", "check", "help", "force", "no-sln"];
-        private static readonly string[] GenerateValued = ["model", "root", "only", "module", "schema", "namespace", "export-model", "api-port", "pack"];
+        private static readonly string[] GenerateValued = ["model", "root", "only", "module", "schema", "namespace", "export-model", "api-port", "pack", "frontend"];
 
         internal static Dictionary<string, string?> ParseArgs(string[] args, IReadOnlyCollection<string> flags, IReadOnlyCollection<string> valued)
         {

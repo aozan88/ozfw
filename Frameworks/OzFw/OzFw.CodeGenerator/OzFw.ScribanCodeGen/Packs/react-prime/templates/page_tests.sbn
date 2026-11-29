@@ -1,0 +1,31 @@
+// {{ m.DisplayName }} sayfalarının duman testleri: her sayfa çizilir ve listesini doğru uçtan ister.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import { sahteApi, sayfayiCiz } from "@/ozfw/test.gen";
+{{~ for e in m.Entities ~}}
+import { {{ e.PageComponent }} } from "./{{ e.PageComponent }}.gen";
+{{~ end ~}}
+{{~ for p in m.Projections ~}}
+import { {{ p.PageComponent }} } from "./{{ p.PageComponent }}.gen";
+{{~ end ~}}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe({{ m.DisplayNameTs }}, () => {
+{{~ for e in m.Entities ~}}
+  it({{ e.TitleTs }}, async () => {
+    const istekler = sahteApi();
+    sayfayiCiz(<{{ e.PageComponent }} />);
+    expect(await screen.findByRole("heading", { name: {{ e.TitleTs }} })).toBeInTheDocument();
+    await waitFor(() => expect(istekler.some((i) => i.url.startsWith("/{{ m.RoutePrefix }}/{{ e.Route }}?page=1"))).toBe(true));
+  });
+{{~ end ~}}
+{{~ for p in m.Projections ~}}
+  it({{ p.TitleTs }}, async () => {
+    const istekler = sahteApi();
+    sayfayiCiz(<{{ p.PageComponent }} />);
+    expect(await screen.findByRole("heading", { name: {{ p.TitleTs }} })).toBeInTheDocument();
+    await waitFor(() => expect(istekler.some((i) => i.url.startsWith("/{{ m.RoutePrefix }}/{{ p.Route }}?page=1"))).toBe(true));
+  });
+{{~ end ~}}
+});

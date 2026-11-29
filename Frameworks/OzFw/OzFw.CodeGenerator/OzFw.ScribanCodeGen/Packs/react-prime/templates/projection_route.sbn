@@ -1,0 +1,5 @@
+// {{ p.Title }} sayfası. Bu dosya bir kez üretildi ve size aittir; bileşenin kendisi her üretimde yenilenir.
+import { createFileRoute } from "@tanstack/react-router";
+import { {{ p.PageComponent }} } from "@/moduller/{{ m.Kebab }}/{{ p.PageComponent }}.gen";
+
+export const Route = createFileRoute("/{{ m.Kebab }}/{{ p.Route }}")({ component: () => <{{ p.PageComponent }} /> });

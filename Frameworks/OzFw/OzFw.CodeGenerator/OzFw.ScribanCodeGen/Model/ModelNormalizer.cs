@@ -37,6 +37,7 @@ namespace OzFw.ScribanCodeGen.Model
             model.DbSchema = string.IsNullOrWhiteSpace(model.DbSchema) ? Naming.ToSnake(model.Module) : model.DbSchema.Trim();
             model.NamespaceRoot = string.IsNullOrWhiteSpace(model.NamespaceRoot) ? DefaultNamespaceRoot : model.NamespaceRoot.Trim();
             model.Pack = string.IsNullOrWhiteSpace(model.Pack) ? null : model.Pack.Trim().ToLowerInvariant();
+            model.Frontend = string.IsNullOrWhiteSpace(model.Frontend) ? null : model.Frontend.Trim().ToLowerInvariant();
             model.DisplayName = string.IsNullOrWhiteSpace(model.DisplayName) ? null : model.DisplayName.Trim();
 
             NormalizeDependencies(model, errors);
@@ -584,6 +585,13 @@ namespace OzFw.ScribanCodeGen.Model
             {
                 entity.Ui.Display = entity.Ui.Display == null ? null : Resolve(entity.Ui.Display, "ui.display") ?? entity.Ui.Display;
                 entity.Ui.List = entity.Ui.List?.Select(c => Resolve(c, "ui.list") ?? c).ToList();
+                entity.Ui.Title = string.IsNullOrWhiteSpace(entity.Ui.Title) ? null : entity.Ui.Title.Trim();
+                entity.Ui.Item = string.IsNullOrWhiteSpace(entity.Ui.Item) ? null : entity.Ui.Item.Trim();
+                // Numara/Durum üretici alanlarıdır, komut adları düğme etiketidir; onların etiketi de verilebilir
+                var commands = new HashSet<string>((entity.Commands ?? new()).Select(c => Naming.ToPascal(c.Name?.Trim() ?? "")).Concat(entity.States ?? new()), StringComparer.Ordinal);
+                entity.Ui.Labels = entity.Ui.Labels?.ToDictionary(
+                    kv => kv.Key is "Numara" or "Durum" || commands.Contains(kv.Key) ? kv.Key : Resolve(kv.Key, "ui.labels") ?? kv.Key,
+                    kv => kv.Value.Trim());
             }
         }
     }

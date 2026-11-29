@@ -1,0 +1,108 @@
+// {{ m.DisplayName }}: tipler ve API istemcisi. Backend DTO'larıyla aynı modelden üretilir (/{{ m.RoutePrefix }}).
+import { kaynak{{ if m.Projections.size > 0 }}, projeksiyon{{ end }}, type Secenekler } from "@/ozfw/api.gen";
+{{~ for e in m.Entities ~}}
+
+// --- {{ e.Title }} ({{ e.Kind }}) ---
+{{~ if e.HasStates ~}}
+
+export type {{ e.StateEnum }} = {{ e.StatesTs }};
+export const {{ e.TsVar }}Durumlari = [{{ e.StatesArrayTs }}] as const;
+{{~ end ~}}
+{{~ if e.HasLines ~}}
+
+export interface {{ e.Lines.Name }}Dto {
+  id: string;
+  sira: number;
+{{~ for f in e.Lines.Fields ~}}
+  {{ f.TsName }}: {{ f.TsType }};
+{{~ end ~}}
+}
+
+export interface {{ e.Lines.Name }}Kaydet {
+{{~ for f in e.Lines.Fields ~}}
+  {{ f.TsName }}: {{ f.TsType }};
+{{~ end ~}}
+}
+{{~ end ~}}
+
+export interface {{ e.ListDto }} {
+  id: string;
+{{~ for f in e.Fields ~}}
+  {{ f.TsName }}: {{ f.TsType }};
+{{~ end ~}}
+{{~ if e.HasNumbering ~}}
+  numara: string;
+{{~ end ~}}
+{{~ if e.HasStates ~}}
+  durum: {{ e.StateEnum }};
+{{~ end ~}}
+{{~ if e.IsDefter ~}}
+  tersKaydiId: string | null;
+{{~ end ~}}
+}
+{{~ if e.HasLines ~}}
+
+export interface {{ e.Name }}Dto extends {{ e.ListDto }} {
+  satirlar: {{ e.Lines.Name }}Dto[];
+}
+{{~ end ~}}
+
+export interface {{ e.Name }}Kaydet {
+{{~ for f in e.Fields ~}}
+  {{ f.TsName }}: {{ f.TsType }};
+{{~ end ~}}
+{{~ if e.HasLines ~}}
+  satirlar: {{ e.Lines.Name }}Kaydet[];
+{{~ end ~}}
+}
+
+export const {{ e.TsResource }} = kaynak<{{ e.ListDto }}, {{ e.Name }}Dto, {{ e.Name }}Kaydet>("/{{ m.RoutePrefix }}/{{ e.Route }}");
+
+/** Lookup (ref alanları için): {{ if e.DisplayTs }}{{ e.DisplayTs }}{{ else }}id{{ end }} gösterilir. */
+export const {{ e.TsSecenekler }}: Secenekler = {
+  anahtar: ["/{{ m.RoutePrefix }}/{{ e.Route }}", "secenekler"],
+{{~ if e.DisplayTs ~}}
+  yukle: () => {{ e.TsResource }}.secenekler((x) => String(x.{{ e.DisplayTs }} ?? ""), "{{ e.DisplaySortKey }}"),
+{{~ else ~}}
+  yukle: () => {{ e.TsResource }}.secenekler((x) => x.id),
+{{~ end ~}}
+};
+
+/** Formdaki kısmi kayıttan kaydetme gövdesi (zorunlu alanlar kaydetmeden önce denetlenir). */
+export function {{ e.TsGovde }}(k: Partial<{{ e.Name }}Dto>): {{ e.Name }}Kaydet {
+  return {
+{{~ for f in e.Fields ~}}
+    {{ f.TsName }}: k.{{ f.TsName }}{{ f.GovdeSuffix }},
+{{~ end ~}}
+{{~ if e.HasLines ~}}
+    satirlar: (k.satirlar ?? []).map((s) => ({
+{{~ for f in e.Lines.Fields ~}}
+      {{ f.TsName }}: s.{{ f.TsName }}{{ f.GovdeSuffix }},
+{{~ end ~}}
+    })),
+{{~ end ~}}
+  };
+}
+{{~ end ~}}
+{{~ for p in m.Projections ~}}
+
+// --- {{ p.Title }} (projeksiyon) ---
+
+export interface {{ p.Name }}Dto {
+  id: string;
+{{~ for f in p.By ~}}
+  {{ f.TsName }}: {{ f.TsType }};
+{{~ end ~}}
+{{~ for f in p.Sum ~}}
+  {{ f.TsName }}: number;
+{{~ end ~}}
+}
+
+export type {{ p.Name }}Filtresi = {
+{{~ for f in p.By ~}}
+  {{ f.TsName }}?: {{ f.TsBaseType }} | null;
+{{~ end ~}}
+};
+
+export const {{ p.TsResource }} = projeksiyon<{{ p.Name }}Dto, {{ p.Name }}Filtresi>("/{{ m.RoutePrefix }}/{{ p.Route }}");
+{{~ end ~}}

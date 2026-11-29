@@ -59,6 +59,21 @@ namespace OzFw.ScribanCodeGen.Model
             return sb.ToString();
         }
 
+        /// <summary>
+        /// PascalCase → okunur etiket: "KdvOrani" → "Kdv orani", "StokKartiId" → "Stok karti" (Id soneki atılır).
+        /// Türkçe karakterler addan çıkarılamaz; doğru etiket için modelde ui.labels / ui.title verilir.
+        /// </summary>
+        public static string Humanize(string value, bool dropId = false)
+        {
+            if (dropId && value.Length > 2 && value.EndsWith("Id", StringComparison.Ordinal))
+                value = value[..^2];
+            var words = ToSnake(value).Split('_', StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length == 0)
+                return value;
+            var text = string.Join(" ", words);
+            return char.ToUpperInvariant(text[0]) + text[1..];
+        }
+
         /// <summary>PascalCase → kebab-case (route parçası): "MalzemeFisi" → "malzeme-fisi".</summary>
         public static string ToKebab(string value) => ToSnake(value).Replace('_', '-');
 

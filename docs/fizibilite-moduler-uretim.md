@@ -389,6 +389,20 @@ alan aynı model çıkıyor (durumlar/komutlar/izinler hariç; bunlar şemada yo
 kendi şemasından geri okunamıyor), var olan taslağa birleştirme (şimdilik üzerine yazma ya da atlama). Sıradaki: Aşama 4
 (frontend pack).
 
+**Aşama 4a uygulandı (`feature/frontend-pack`, 29 Kasım 2026):** `react-prime` ön yüz paketi (`target: frontend`,
+`requires: [modular-rest]`); modelde `frontend: react-prime` ile aynı komut backend'le birlikte üretir. §5'teki yığın
+justERP'nin gerçek yığınına göre güncellendi: React 19, Vite 8, TanStack Router + Query, PrimeReact 10; formik ve i18next
+kullanılmıyor. **§5'ten sapma:** tipler ve API istemcisi OpenAPI'den (hazır araç) değil aynı modelden üretilir. Çalışan
+backend gerekmez, üretim deterministik kalır ve DTO'lar backend record'larıyla aynı kaynaktan gelir. Ekranların davranışı
+test edilebilir bir çalışma zamanında (`src/ozfw/*.gen`: `TanimSayfasi`, `BelgeSayfasi`, `DefterSayfasi`,
+`ProjeksiyonSayfasi`); üretilen sayfalar bildirimseldir (alan tanımları + API bağlantısı). Route dosyaları bir kez üretilir ve
+özelleştirme yeridir (§5'teki kalıp). Menü modüllerden derleme anında toplanır. i18n yerine modelde `ui.title`, `ui.item`,
+`ui.labels` (alan/durum/komut) var; verilmeyen etiket addan türetilir. Örnek: `Projects/frontend/USBS` (Organizasyon + Stok);
+`npm run build` (vite + tsc) ve 16 vitest testi geçiyor (çalışma zamanı birim testleri + her sayfanın duman testi).
+Paketler yerel npm önbelleğinden çevrimdışı kuruldu. **Ertelenenler:** liste filtresi / arama (backend `ApplyQuery`
+ucuyla birlikte), giriş sayfası ve kimlik bağlantısı (şimdilik `ayarlar.ts`), ayrıntılı özelleştirme yuvaları, e2e
+testleri (çalışan modüler host Aşama 5'te).
+
 Toplam ~13-19 hafta. **Asgari değerli dilim** (aşama 0-2 + 6, frontend'siz, monolit-only): ~7-10 hafta; justERP'de
 kalan tanım tablolarını ve belge iskeletlerini üretmeye yeter.
 

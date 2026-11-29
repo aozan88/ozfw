@@ -1,0 +1,116 @@
+/* Uygulama düzeni ve OzFw sayfa bileşenlerinin stilleri. Bu dosya bir kez üretildi ve size aittir. */
+html,
+body {
+  margin: 0;
+  font-family: var(--font-family);
+  background: var(--surface-ground);
+  color: var(--text-color);
+}
+
+.ozfw-duzen {
+  display: grid;
+  grid-template-columns: 16rem 1fr;
+  min-height: 100vh;
+}
+
+.ozfw-menu {
+  background: var(--surface-card);
+  border-right: 1px solid var(--surface-border);
+  padding: 1rem;
+}
+
+.ozfw-menu h2 {
+  font-size: 1.1rem;
+  margin: 0 0 1rem;
+}
+
+.ozfw-menu h3 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  color: var(--text-color-secondary);
+  margin: 1.25rem 0 0.25rem;
+}
+
+.ozfw-menu a {
+  display: block;
+  padding: 0.4rem 0.5rem;
+  border-radius: 6px;
+  color: var(--text-color);
+  text-decoration: none;
+}
+
+.ozfw-menu a:hover,
+.ozfw-menu a.active {
+  background: var(--highlight-bg);
+  color: var(--highlight-text-color);
+}
+
+.ozfw-icerik {
+  padding: 1.5rem;
+  min-width: 0;
+}
+
+.ozfw-sayfa-baslik {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.ozfw-sayfa-baslik h1 {
+  font-size: 1.5rem;
+  margin: 0;
+}
+
+.ozfw-sayfa-baslik p {
+  margin: 0.25rem 0 0;
+  color: var(--text-color-secondary);
+}
+
+.ozfw-form,
+.ozfw-filtreler {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.ozfw-filtreler {
+  margin-bottom: 1rem;
+}
+
+.ozfw-alan {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.ozfw-alan > span {
+  font-size: 0.85rem;
+  color: var(--text-color-secondary);
+}
+
+.ozfw-alan.genis {
+  grid-column: 1 / -1;
+}
+
+.ozfw-alt-baslik {
+  font-size: 1rem;
+  margin: 1.5rem 0 0.5rem;
+}
+
+.ozfw-satirlar table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ozfw-satirlar th,
+.ozfw-satirlar td {
+  padding: 0.25rem 0.4rem;
+  text-align: left;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.ozfw-tiklanabilir tbody tr {
+  cursor: pointer;
+}

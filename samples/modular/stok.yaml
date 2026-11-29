@@ -5,6 +5,7 @@ module: Stok
 displayName: Stok Yönetimi
 namespace: USBS
 pack: modular-rest
+frontend: react-prime    # ön yüz: Projects/frontend/USBS (React + PrimeReact)
 dependsOn: [Organizasyon]
 
 permissions:
@@ -34,7 +35,7 @@ aggregates:
       ad: string(100)!
       aktif: bool!
     unique: [kod]
-    ui: { display: ad, list: [kod, ad, aktif] }
+    ui: { display: ad, list: [kod, ad, aktif], title: Birimler, item: Birim }
 
   - name: StokKarti
     description: Stok kartı
@@ -46,7 +47,13 @@ aggregates:
       kdvOrani: decimal(5,2)!
       aciklama: string(500)
     unique: [kod]
-    ui: { display: ad, list: [kod, ad] }
+    # Ön yüz etiketleri (Türkçe karakterler alan adından türetilemez)
+    ui:
+      display: ad
+      list: [kod, ad, birimId, kdvOrani]
+      title: Stok kartları
+      item: Stok kartı
+      labels: { birimId: Birim, kdvOrani: KDV oranı, aciklama: Açıklama }
 
   - name: MalzemeFisi
     kind: belge
@@ -64,7 +71,12 @@ aggregates:
         stokKartiId: ref(StokKarti)!
         miktar: decimal(18,4)!
         birimId: ref(Birim)!
+      ui: { labels: { stokKartiId: Stok kartı } }
     states: [Taslak, Onayli, Iptal]
+    ui:
+      title: Malzeme fişleri
+      item: Malzeme fişi
+      labels: { depoId: Depo, aciklama: Açıklama, Onayli: Onaylı, Iptal: İptal }
     commands:
       - onayla:
           from: Taslak
@@ -90,5 +102,9 @@ aggregates:
       miktar: decimal(18,4)!
       kaynakBelgeId: Guid
       aciklama: string(200)
+    ui:
+      title: Stok hareketleri
+      item: Stok hareketi
+      labels: { stokKartiId: Stok kartı, depoId: Depo, kaynakBelgeId: Kaynak belge, aciklama: Açıklama }
     projections:
-      - StokBakiye: { by: [stokKartiId, depoId], sum: [miktar] }
+      - StokBakiye: { by: [stokKartiId, depoId], sum: [miktar], title: Stok bakiyeleri }

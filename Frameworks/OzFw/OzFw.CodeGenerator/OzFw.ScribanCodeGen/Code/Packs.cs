@@ -18,6 +18,12 @@ namespace OzFw.ScribanCodeGen.Code
         /// <summary>PostgreSQL DDL hedefi (--only sql) bu pakette anlamlı mı (DB-first). Code-first paketlerde false.</summary>
         public bool Sql { get; set; }
 
+        /// <summary>backend (varsayılan; modelin 'pack'i) ya da frontend (modelin 'frontend'i; --only frontend).</summary>
+        public string Target { get; set; } = "backend";
+
+        /// <summary>Ön yüz paketinin konuşabildiği backend paketleri (ör. modular-rest). Boşsa hepsi.</summary>
+        public List<string>? Requires { get; set; }
+
         public PackRules Rules { get; set; } = new();
 
         /// <summary>Yeni csproj'ların ekleneceği sln (şablon ifadesi, repo köküne göre).</summary>
@@ -74,6 +80,9 @@ namespace OzFw.ScribanCodeGen.Code
 
         /// <summary>true: yalnızca yoksa oluşturulur, sonra geliştiriciye aittir. false: her üretimde yenilenir (.g dosyası).</summary>
         public bool Scaffold { get; set; }
+
+        /// <summary>true: şablon Scriban'dan geçirilmeden olduğu gibi kopyalanır (JSX'teki {{ }} gibi sözdizimi için).</summary>
+        public bool Raw { get; set; }
     }
 
     public static class PackCatalog
@@ -121,9 +130,11 @@ namespace OzFw.ScribanCodeGen.Code
 
                 pack.Directory = dir;
                 var problems = pack.Outputs
-                    .Where(o => o.Scope is not ("module" or "entity" or "consumer") || string.IsNullOrWhiteSpace(o.Template) || string.IsNullOrWhiteSpace(o.Path))
-                    .Select(o => $"'{o.Template}': template/path zorunlu, scope module, entity ya da consumer olmalı.")
+                    .Where(o => o.Scope is not ("module" or "entity" or "consumer" or "projection") || string.IsNullOrWhiteSpace(o.Template) || string.IsNullOrWhiteSpace(o.Path))
+                    .Select(o => $"'{o.Template}': template/path zorunlu, scope module, entity, consumer ya da projection olmalı.")
                     .ToList();
+                if (pack.Target is not ("backend" or "frontend"))
+                    problems.Add($"target '{pack.Target}' geçersiz (backend ya da frontend).");
                 if (problems.Count > 0)
                     throw new ModelReadException($"{file}: " + string.Join(" ", problems));
 

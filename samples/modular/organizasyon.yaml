@@ -5,6 +5,7 @@ module: Organizasyon
 displayName: Organizasyon
 namespace: USBS
 pack: modular-rest
+frontend: react-prime    # ön yüz: Projects/frontend/USBS (React + PrimeReact)
 
 permissions:
   - okuma: Organizasyon tanımlarını görüntüle
@@ -19,4 +20,4 @@ aggregates:
       ad: string(100)!
       aktif: bool!
     unique: [kod]
-    ui: { display: ad, list: [kod, ad, aktif] }
+    ui: { display: ad, list: [kod, ad, aktif], title: Depolar, item: Depo }

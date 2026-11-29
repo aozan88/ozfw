@@ -1,0 +1,15 @@
+// {{ m.DisplayName }} menüsü (src/ozfw/menu.gen.ts tüm modüllerinkini toplar).
+import type { ModulMenusu } from "@/ozfw/menu.gen";
+
+export const menu: ModulMenusu = {
+  modul: "{{ m.Kebab }}",
+  baslik: {{ m.DisplayNameTs }},
+  ogeler: [
+{{~ for e in m.Entities ~}}
+    { baslik: {{ e.TitleTs }}, yol: "/{{ m.Kebab }}/{{ e.Route }}", izin: {{ e.ReadPermissionTs }} },
+{{~ end ~}}
+{{~ for p in m.Projections ~}}
+    { baslik: {{ p.TitleTs }}, yol: "/{{ m.Kebab }}/{{ p.Route }}", izin: {{ p.ReadPermissionTs }} },
+{{~ end ~}}
+  ],
+};

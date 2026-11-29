@@ -1,0 +1,58 @@
+# Ön yüz: React 19 + Vite + TypeScript + TanStack Router (dosya tabanlı) / Query + PrimeReact (justERP yığını).
+# modular-rest uçlarıyla konuşur (ApiResponse zarfı, PagedResult, komut ve ters-kayıt uçları). Tipler ve API istemcisi
+# OpenAPI'den değil, aynı modelden üretilir: çalışan backend gerekmez, backend DTO'larıyla aynı kaynaktan gelir.
+#
+# Modelde: frontend: react-prime   (ya da --frontend react-prime)
+# Çıktı: Projects/frontend/<NamespaceRoot>/ — uygulama iskeleti ilk modülle oluşur ve size aittir; src/ozfw (ortak
+# bileşenler) ve src/moduller/<modül> her üretimde yenilenir; src/routes/<modül>/*.tsx bir kez oluşur, özelleştirme yeridir.
+name: react-prime
+description: React + PrimeReact + TanStack ön yüzü (modular-rest API'si için liste/form/belge/defter ekranları)
+target: frontend
+requires: [modular-rest]
+variables:
+  app: "Projects/frontend/{{ m.NamespaceRoot }}"
+  src: "{{ v.app }}/src"
+  mod: "{{ v.src }}/moduller/{{ m.Kebab }}"
+  routes: "{{ v.src }}/routes/{{ m.Kebab }}"
+outputs:
+  # Uygulama iskeleti: yoksa oluşturulur, sonra geliştiriciye aittir
+  - { template: app/package.json, raw: true, path: "{{ v.app }}/package.json", scaffold: true }
+  - { template: app/tsconfig.json, raw: true, path: "{{ v.app }}/tsconfig.json", scaffold: true }
+  - { template: app/tsconfig.node.json, raw: true, path: "{{ v.app }}/tsconfig.node.json", scaffold: true }
+  - { template: app/vite.config.ts, raw: true, path: "{{ v.app }}/vite.config.ts", scaffold: true }
+  - { template: app/index.html, raw: true, path: "{{ v.app }}/index.html", scaffold: true }
+  - { template: app/gitignore, raw: true, path: "{{ v.app }}/.gitignore", scaffold: true }
+  - { template: app/README.md, raw: true, path: "{{ v.app }}/README.md", scaffold: true }
+  - { template: app/main.tsx, raw: true, path: "{{ v.src }}/main.tsx", scaffold: true }
+  - { template: app/ayarlar.ts, raw: true, path: "{{ v.src }}/ayarlar.ts", scaffold: true }
+  - { template: app/styles.css, raw: true, path: "{{ v.src }}/styles.css", scaffold: true }
+  - { template: app/vite-env.d.ts, raw: true, path: "{{ v.src }}/vite-env.d.ts", scaffold: true }
+  - { template: app/test-kurulum.ts, raw: true, path: "{{ v.src }}/test-kurulum.ts", scaffold: true }
+  - { template: app/__root.tsx, raw: true, path: "{{ v.src }}/routes/__root.tsx", scaffold: true }
+  - { template: app/index.tsx, raw: true, path: "{{ v.src }}/routes/index.tsx", scaffold: true }
+
+  # Ortak çalışma zamanı (her üretimde yenilenir; tüm modüller aynı içeriği üretir)
+  - { template: runtime/api.ts, raw: true, path: "{{ v.src }}/ozfw/api.gen.ts" }
+  - { template: runtime/sorgu.ts, raw: true, path: "{{ v.src }}/ozfw/sorgu.gen.ts" }
+  - { template: runtime/oturum.ts, raw: true, path: "{{ v.src }}/ozfw/oturum.gen.ts" }
+  - { template: runtime/bicim.ts, raw: true, path: "{{ v.src }}/ozfw/bicim.gen.ts" }
+  - { template: runtime/bildirim.tsx, raw: true, path: "{{ v.src }}/ozfw/bildirim.gen.tsx" }
+  - { template: runtime/alanlar.tsx, raw: true, path: "{{ v.src }}/ozfw/alanlar.gen.tsx" }
+  - { template: runtime/sayfalar.tsx, raw: true, path: "{{ v.src }}/ozfw/sayfalar.gen.tsx" }
+  - { template: runtime/menu.ts, raw: true, path: "{{ v.src }}/ozfw/menu.gen.ts" }
+  - { template: runtime/yerel.ts, raw: true, path: "{{ v.src }}/ozfw/yerel.gen.ts" }
+  - { template: runtime/test.tsx, raw: true, path: "{{ v.src }}/ozfw/test.gen.tsx" }
+  - { template: runtime/ozfw.test.tsx, raw: true, path: "{{ v.src }}/ozfw/ozfw.gen.test.tsx" }
+
+  # Modül
+  - { template: api, path: "{{ v.mod }}/api.gen.ts" }
+  - { template: menu, path: "{{ v.mod }}/menu.gen.ts" }
+  - { template: page_tests, path: "{{ v.mod }}/sayfalar.gen.test.tsx" }
+
+  # Her aggregate: sayfa bileşeni (yenilenir) + route (bir kez; özelleştirme yeri)
+  - { scope: entity, template: page, path: "{{ v.mod }}/{{ e.PageComponent }}.gen.tsx" }
+  - { scope: entity, template: route, path: "{{ v.routes }}/{{ e.Route }}.tsx", scaffold: true }
+
+  # Defter projeksiyonları: salt okunur, filtreli liste
+  - { scope: projection, template: projection_page, path: "{{ v.mod }}/{{ p.PageComponent }}.gen.tsx" }
+  - { scope: projection, template: projection_route, path: "{{ v.routes }}/{{ p.Route }}.tsx", scaffold: true }
