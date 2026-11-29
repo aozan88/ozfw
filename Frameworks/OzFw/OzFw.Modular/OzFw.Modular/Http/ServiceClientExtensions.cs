@@ -8,7 +8,7 @@ namespace OzFw.Modular.Http;
 
 /// <summary>
 /// Başka bir host'ta çalışan modüle giden Contracts HTTP istemcilerinin kaydı (mikroservis topolojisi). Tek yerde:
-/// adres (<c>Servisler:&lt;Modül&gt;</c>), kimlik aktarımı (<see cref="ServiceAuthenticationHandler"/>) ve dayanıklılık
+/// adres (<c>Servisler:&lt;Modül&gt;</c>), servis token'ı (<see cref="ServiceAuthenticationHandler"/>) ve dayanıklılık
 /// politikası (yeniden deneme, istek başına ve toplam zaman aşımı, devre kesici).
 /// </summary>
 /// <remarks>
@@ -50,7 +50,6 @@ public static class ServiceClientExtensions
     private static IHttpClientBuilder Configure(IHttpClientBuilder builder, IServiceCollection services, IConfiguration configuration, string module)
     {
         var address = ServiceAddress(configuration, module);
-        services.AddHttpContextAccessor();
         services.TryAddTransient<ServiceAuthenticationHandler>();
 
         builder.ConfigureHttpClient(client => client.BaseAddress = address);

@@ -39,7 +39,7 @@ namespace USBS.Modules.Organizasyon.Client
 
         /// <summary>
         /// Organizasyon modülünün Contracts istemcisini kaydeder. Adres <c>Servisler:Organizasyon</c> ayarından okunur (gateway
-        /// değil, doğrudan servis). Kullanıcının token'ı aktarılır; kullanıcı yoksa servis token'ı kullanılır. Geçici
+        /// değil, doğrudan servis). İsteklere servis token'ı eklenir (servis uçları kullanıcı token'ını kabul etmez). Geçici
         /// hatalarda yeniden deneme, zaman aşımı ve devre kesici: <c>Servisler:Dayaniklilik</c> (bkz. AddOzFwServiceClient).
         /// </summary>
         public static IServiceCollection AddOrganizasyonClient(this IServiceCollection services, IConfiguration configuration)

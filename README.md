@@ -104,9 +104,13 @@ hosts:
 
 In the second topology, `Stok` validates `ref(Organizasyon.Depo)` through a generated HTTP client instead of an
 in-process validator, events published from the outbox travel over RabbitMQ (publisher confirms, per-service queue,
-retry and dead-letter queue), and the frontend talks to the YARP gateway on a single address. The user's token is
-forwarded between services; background work uses a short-lived service token. Service-to-service calls retry
-transient failures with backoff, have per-attempt and total timeouts and a circuit breaker, all configurable.
+retry and dead-letter queue), and the frontend talks to the YARP gateway on a single address. Service-to-service calls
+use a short-lived service token that only opens the internal `_servis` endpoints (user tokens are rejected there, and
+service tokens carry no module permissions); they retry transient failures with backoff, have per-attempt and total
+timeouts and a circuit breaker, all configurable. In the generated docker-compose only the gateway is exposed.
+
+All services share one JWT signing key. That is fine for a reference setup; a production deployment should use
+asymmetric keys and a secret store.
 
 ---
 

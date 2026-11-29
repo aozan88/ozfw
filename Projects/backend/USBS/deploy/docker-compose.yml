@@ -3,6 +3,7 @@
 # Repo kökünden:
 #   docker compose -f Projects/backend/USBS/deploy/docker-compose.yml up --build
 # Gateway: http://localhost:5000 (ön yüz: OZFW_API=http://localhost:5000 npm run dev).
+# Dışarıya yalnızca gateway açılır; host'lar ve veritabanı/broker iç ağdadır.
 # Host'lar geliştirme ortamında çalışır (tablolar migration'sız kurulur, /api/dev/token açık); üretim için
 # ASPNETCORE_ENVIRONMENT, Jwt__SecretKey ve bağlantı bilgilerini değiştirin.
 name: usbs
@@ -20,7 +21,7 @@ services:
 
   rabbitmq:
     image: rabbitmq:4.0-management
-    ports: ["15672:15672"]
+    ports: ["127.0.0.1:15672:15672"]   # yönetim arayüzü yalnızca bu makineden
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -33,7 +34,7 @@ services:
       args:
         PROJECT: Projects/backend/USBS/Hosts/USBS.Hosts.OrganizasyonApi/USBS.Hosts.OrganizasyonApi.csproj
         APP: USBS.Hosts.OrganizasyonApi
-    ports: ["5001:8080"]
+    # Dışarı port açılmaz: tek giriş gateway. Servis uçları (/_servis) yalnızca servis token'ını kabul eder.
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: Host=postgres;Database=usbs;Username=postgres;Password=postgres
@@ -51,7 +52,7 @@ services:
       args:
         PROJECT: Projects/backend/USBS/Hosts/USBS.Hosts.StokApi/USBS.Hosts.StokApi.csproj
         APP: USBS.Hosts.StokApi
-    ports: ["5002:8080"]
+    # Dışarı port açılmaz: tek giriş gateway. Servis uçları (/_servis) yalnızca servis token'ını kabul eder.
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: Host=postgres;Database=usbs;Username=postgres;Password=postgres

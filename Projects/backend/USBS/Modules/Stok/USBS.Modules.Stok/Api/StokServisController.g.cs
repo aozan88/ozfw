@@ -6,6 +6,7 @@
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OzFw.Modular.Security;
 using OzFw.Modular.Web;
 using USBS.Modules.Stok.Contracts;
 using USBS.Modules.Stok.Infrastructure;
@@ -14,11 +15,11 @@ namespace USBS.Modules.Stok.Api
 {
     /// <summary>
     /// Servisler arası uçlar (api/stok/_servis): başka bir host'ta çalışan modüller bu modüle üretilen
-    /// USBS.Modules.Stok.Client istemcisiyle buradan ulaşır (referans doğrulaması, Contracts sorguları). Kimlik
-    /// doğrulaması gerekir: kullanıcının aktarılan token'ı ya da servis token'ı. OpenAPI dokümanında görünmez.
+    /// USBS.Modules.Stok.Client istemcisiyle buradan ulaşır (referans doğrulaması, Contracts sorguları). Yalnızca
+    /// servis token'ı kabul edilir (ServiceIdentity.PolicyName); kullanıcı token'ı 403 alır. OpenAPI dokümanında görünmez.
     /// </summary>
     [Route("_servis")]
-    [Authorize]
+    [Authorize(Policy = ServiceIdentity.PolicyName)]
     [ApiExplorerSettings(IgnoreApi = true)]
     internal sealed class StokServisController : ApiControllerBase
     {

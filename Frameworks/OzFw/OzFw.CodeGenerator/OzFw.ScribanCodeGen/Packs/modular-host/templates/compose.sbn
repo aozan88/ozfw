@@ -3,6 +3,7 @@
 # Repo kökünden:
 #   docker compose -f {{ v.backend }}/deploy/docker-compose.yml up --build
 # Gateway: http://localhost:{{ t.Gateway.Port }} (ön yüz: OZFW_API=http://localhost:{{ t.Gateway.Port }} npm run dev).
+# Dışarıya yalnızca gateway açılır; host'lar ve veritabanı/broker iç ağdadır.
 # Host'lar geliştirme ortamında çalışır (tablolar migration'sız kurulur, /api/dev/token açık); üretim için
 # ASPNETCORE_ENVIRONMENT, Jwt__SecretKey ve bağlantı bilgilerini değiştirin.
 name: {{ t.ComposeName }}
@@ -21,7 +22,7 @@ services:
 
   rabbitmq:
     image: rabbitmq:4.0-management
-    ports: ["15672:15672"]
+    ports: ["127.0.0.1:15672:15672"]   # yönetim arayüzü yalnızca bu makineden
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -36,7 +37,7 @@ services:
       args:
         PROJECT: {{ v.backend }}/Hosts/{{ h.ProjectName }}/{{ h.ProjectName }}.csproj
         APP: {{ h.ProjectName }}
-    ports: ["{{ h.Port }}:8080"]
+    # Dışarı port açılmaz: tek giriş gateway. Servis uçları (/_servis) yalnızca servis token'ını kabul eder.
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: Host=postgres;Database={{ t.DatabaseName }};Username=postgres;Password=postgres

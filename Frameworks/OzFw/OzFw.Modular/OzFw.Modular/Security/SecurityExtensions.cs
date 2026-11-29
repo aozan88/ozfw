@@ -46,7 +46,8 @@ public static class SecurityExtensions
                 };
             });
 
-        services.AddAuthorization();
+        services.AddAuthorization(options => options.AddPolicy(ServiceIdentity.PolicyName,
+            policy => policy.RequireAuthenticatedUser().RequireClaim(ServiceIdentity.ClaimType)));
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionHandler>();
 
