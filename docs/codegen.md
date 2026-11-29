@@ -20,10 +20,12 @@ Repo kökünden:
 
 ```bash
 dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --model samples/codegen/ornek.dbml --dry-run
+dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --topology samples/modular/ozfw.topology.yaml   # tüm çözüm
 ```
 
 | Seçenek | Açıklama |
 |---|---|
+| `--topology <dosya>` | `ozfw.topology.yaml`: listedeki tüm modelleri (backend + ön yüz) ve host projelerini tek seferde üretir; bkz. [Topoloji ve host'lar](#topoloji-ve-hostlar) |
 | `--model <dosya>` | `.yaml` / `.yml` (modül modeli), `.json` (ara model), `.csv`, `.dbml` (dbdiagram.io), `.mmd` / `.mermaid` (erDiagram) |
 | `--root <klasör>` | Repo kökü (varsayılan: geçerli klasör). Hedef yollar paketten gelir |
 | `--pack <ad\|klasör>` | Şablon paketi (`classic-usbs`, `modular-rest` ya da `pack.yaml` içeren klasör). Modeldeki `pack` değerini geçersiz kılar |
@@ -381,3 +383,60 @@ verilir. Tipler OpenAPI'den değil modelden üretilir: çalışan backend gerekm
 Şimdilik üretilmeyenler: liste filtresi / arama (`ApplyQuery` backend ucuyla birlikte), giriş sayfası ve kimlik modülü
 bağlantısı (`ayarlar.ts`'te `token()` / `izinler()`), sayfalar için ayrıntılı özelleştirme yuvaları (ek kolon, ek alan),
 kendi API'si olmayan (classic-usbs) modüller için ön yüz, e2e testleri.
+
+## Topoloji ve host'lar
+
+Modül bir kütüphanedir, host bir dağıtım kararıdır. `ozfw.topology.yaml` çözümün modellerini ve hangi host'un hangi
+modülleri taşıdığını söyler; `--topology` tüm modülleri (backend + varsa ön yüz) ve host projelerini tek komutla üretir.
+
+```yaml
+# samples/modular/ozfw.topology.yaml
+namespace: USBS
+models: [organizasyon.yaml, stok.yaml]   # bu dosyaya göreli
+hosts:
+  - name: Api                            # proje: USBS.Hosts.Api
+    port: 5000                           # verilmezse 5000'den sırayla
+    modules: [Organizasyon, Stok]
+```
+
+```bash
+dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --topology samples/modular/ozfw.topology.yaml
+dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --topology samples/modular/ozfw.topology.yaml --check   # CI
+```
+
+`--root`, `--only` (`host` hedefi dahil), `--frontend`, `--dry-run`, `--check`, `--force`, `--no-sln` her adıma geçer;
+tek modele özgü seçenekler (`--pack`, `--module` ...) kullanılamaz.
+
+**Doğrulama:** modül adları tekil; her modül tam bir host'ta; host adları ve portları tekil; tüm modeller aynı kök
+namespace'te ve `modular-rest` paketinde; bir modülün `dependsOn`'u **aynı host'ta** olmalı (farklı host'lar arası
+Contracts çağrısı HTTP istemcisi, olaylar broker gerektirir: Aşama 5b). Çalışma anında `ModuleRegistry` aynı kuralları
+(eksik/döngüsel bağımlılık, yinelenen ad/şema) yeniden denetler.
+
+**Üretilen host** (`modular-host` paketi, `Projects/backend/<Kök>/Hosts/<Kök>.Hosts.<Ad>/`, sln'de `Hosts` klasörü):
+
+| Dosya | Üretim | İçerik |
+|---|---|---|
+| `Modules.g.cs` | her üretimde | `HostModules.All`: topolojideki modüller (yansıma ile tarama yok) |
+| `Modules.g.props` | her üretimde | Modül projelerine referanslar |
+| `<proje>.csproj`, `Program.cs` | bir kez (size ait) | OzFw.Modular altyapısı bir kez: hata yönetimi, JWT + izinler, modül başına OpenAPI (`/openapi/<modül>.json`, geliştirmede `/scalar`), `/health`, modüllerin bağımlılık sıralı başlatılması |
+| `appsettings.json` | bir kez | `ConnectionStrings:Default`, `Jwt` (üretimde `SecretKey` verilmezse açılışta hata) |
+| `appsettings.Development.json`, `Properties/launchSettings.json` | bir kez | Yerel PostgreSQL (`Database=<kök>`), geliştirme anahtarı, `Database:CreateTablesWithoutMigrations=true`, port |
+
+Geliştirmede (yalnızca `Development` ortamı):
+- `AddOzFwDevelopmentIdentity()` herkese tüm izinleri (`*`) verir; `POST /api/dev/token` geliştirici JWT'si üretir. Üretilen
+  ön yüz token yoksa ya da 401 alırsa bu uçtan alır. Development dışında `MapOzFwDevelopmentToken` hata verir. Kimlik modülü
+  bağlanınca kaldırılır (izin sağlayıcısı kaydeden modül, modüllerden önce çağrılan geliştirme kimliğinin yerine geçer).
+- `Database:CreateTablesWithoutMigrations=true`: modülün hiç migration'ı yoksa ve şeması boşsa tablolar modelden
+  oluşturulur (veritabanı yoksa o da). Şema doluysa dokunulmaz; şema değişikliği için migration gerekir.
+
+Uçtan uca çalıştırma (PostgreSQL'i kendiniz başlatın; bağlantı `appsettings.Development.json`'da ya da
+`ConnectionStrings__Default` ortam değişkeniyle):
+
+```bash
+dotnet run --project Projects/backend/USBS/Hosts/USBS.Hosts.Api          # http://localhost:5000, /scalar, /health
+cd Projects/frontend/USBS && npm install && npm run dev                  # http://localhost:5180 (/api → :5000)
+```
+
+Şimdilik üretilmeyenler (Aşama 5b): farklı host'lara bölünmüş bağımlı modüller için Contracts HTTP istemcisi ve olaylar
+için RabbitMQ/Kafka dağıtıcısı, birden çok host önünde YARP gateway (ön yüzün tek adresi), docker compose / dağıtım
+çıktısı, host başına `ozfw up`.

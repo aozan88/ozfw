@@ -1,0 +1,15 @@
+using OzFw.Modular.Modules;
+
+namespace {{ host.ProjectName }}
+{
+    /// <summary>{{ host.Name }} host'unun modülleri (topolojiden; yansıma ile tarama yok). Başlatma sırası bağımlılıklardan çıkar.</summary>
+    internal static class HostModules
+    {
+        public static IReadOnlyList<IOzFwModule> All { get; } =
+        [
+{{~ for mod in host.Modules ~}}
+            new {{ mod.Namespace }}.{{ mod.ModuleClass }}(),
+{{~ end ~}}
+        ];
+    }
+}

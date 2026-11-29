@@ -18,14 +18,15 @@ namespace OzFw.ScribanCodeGen.Cli
         /// <summary>--check: üretilmiş dosyalar modelle uyuşmuyor ya da elle değiştirilmiş.</summary>
         public const int Drift = 3;
 
-        private static readonly string[] Targets = { "sql", "code", "frontend" };
+        private static readonly string[] Targets = { "sql", "code", "frontend", "host" };
 
         private const string Usage = """
             Kullanım:
-              OzFw.ScribanCodeGen --model <dosya> [--root <klasör>] [--pack <ad|klasör>] [--frontend <ad|klasör>]
+              OzFw.ScribanCodeGen --model <dosya> | --topology <dosya> [--root <klasör>] [--pack <ad|klasör>] [--frontend <ad|klasör>]
                                   [--only sql,code,frontend] [--dry-run | --check] [--force] [--module <Ad>] [--schema <şema>]
                                   [--namespace <Kök>] [--api-port <port>] [--no-sln] [--export-model <dosya.json>]
 
+              --topology      ozfw.topology.yaml: listedeki tüm modelleri (backend + ön yüz) ve host projelerini üretir
               --model         Model dosyası: .yaml/.yml (modül modeli), .json (ara model), .csv, .dbml (dbdiagram.io),
                               .mmd/.mermaid (erDiagram)
               --root          Repo kökü (varsayılan: geçerli klasör). Yollar paketten gelir (classic-usbs:
@@ -67,6 +68,9 @@ namespace OzFw.ScribanCodeGen.Cli
                 error.WriteLine(Usage);
                 return UsageError;
             }
+
+            if (options.TryGetValue("topology", out var topologyPath) && !string.IsNullOrWhiteSpace(topologyPath))
+                return options.ContainsKey("model") ? Usage2(error, "--model ve --topology birlikte verilemez.") : RunTopology(topologyPath, options, output, error);
 
             if (options.ContainsKey("help") || !options.TryGetValue("model", out var modelPath) || string.IsNullOrWhiteSpace(modelPath))
             {
@@ -170,6 +174,90 @@ namespace OzFw.ScribanCodeGen.Cli
             if (options.TryGetValue("export-model", out var exportPath) && !string.IsNullOrWhiteSpace(exportPath))
                 files.Add(new GeneratedFile(Path.GetRelativePath(root, Path.GetFullPath(exportPath)), JsonModelReader.Write(model) + "\n"));
 
+            return ApplyFiles(files, GenerationManifest.Key(model.NamespaceRoot!, model.Module), root, CSharpLayerGenerator.SolutionTarget(pack, model),
+                new ApplyOptions(dryRun, check, force, onlyGiven, options.ContainsKey("no-sln")), output, error);
+        }
+
+        private static int Usage2(TextWriter error, string message)
+        {
+            error.WriteLine(message);
+            error.WriteLine(Usage);
+            return UsageError;
+        }
+
+        /// <summary>
+        /// --topology: topolojideki her modeli (backend + ön yüz) üretir, sonra host projelerini (modular-host paketi).
+        /// Seçenekler (--root, --only, --frontend, --dry-run, --check, --force, --no-sln) her adıma geçer.
+        /// </summary>
+        private static int RunTopology(string topologyPath, Dictionary<string, string?> options, TextWriter output, TextWriter error)
+        {
+            if (!File.Exists(topologyPath))
+            {
+                error.WriteLine($"Topoloji dosyası bulunamadı: {topologyPath}");
+                return UsageError;
+            }
+            foreach (var single in new[] { "module", "schema", "namespace", "pack", "export-model", "api-port" }.Where(options.ContainsKey))
+                return Usage2(error, $"--{single} tek model içindir; --topology ile kullanılamaz.");
+
+            LoadedTopology loaded;
+            try
+            {
+                loaded = TopologyLoader.Load(topologyPath);
+            }
+            catch (Exception ex) when (ex is ModelReadException or ModelValidationException)
+            {
+                error.WriteLine($"{Path.GetFileName(topologyPath)}: {ex.Message}");
+                return ModelError;
+            }
+
+            var topology = loaded.Topology;
+            output.WriteLine($"Topoloji: {loaded.Models.Count} modül, {topology.Hosts.Count} host ({string.Join("; ", topology.Hosts.Select(h => $"{h.Name}: {string.Join(", ", h.Modules)}"))}) ← {Path.GetFileName(topologyPath)}");
+
+            var passthrough = new List<string>();
+            foreach (var flag in new[] { "dry-run", "check", "force", "no-sln" }.Where(options.ContainsKey))
+                passthrough.Add("--" + flag);
+            foreach (var key in new[] { "root", "only", "frontend" }.Where(k => options.GetValueOrDefault(k) != null))
+                passthrough.AddRange(["--" + key, options[key]!]);
+
+            var result = Ok;
+            foreach (var (path, _) in loaded.Models)
+            {
+                output.WriteLine();
+                var code = Run(["--model", path, .. passthrough], output, error);
+                if (code is ModelError or UsageError)
+                    return code;
+                if (code == Drift)
+                    result = Drift;
+            }
+
+            var only = options.GetValueOrDefault("only")?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            if (only != null && !only.Contains("host", StringComparer.OrdinalIgnoreCase))
+                return result;
+
+            var pack = PackCatalog.Load("modular-host");
+            var view = TopologyView.From(loaded);
+            var root = Path.GetFullPath(options.GetValueOrDefault("root") ?? Directory.GetCurrentDirectory());
+            output.WriteLine();
+            output.WriteLine($"Host'lar: {string.Join(", ", view.Hosts.Select(h => $"{h.ProjectName} (http://localhost:{h.Port})"))}");
+            var hosts = ApplyFiles(CSharpLayerGenerator.GenerateHosts(pack, view), GenerationManifest.Key(view.NamespaceRoot, "#hosts"), root,
+                CSharpLayerGenerator.SolutionTarget(pack, view),
+                new ApplyOptions(options.ContainsKey("dry-run") || options.ContainsKey("check"), options.ContainsKey("check"), options.ContainsKey("force"), only != null,
+                    options.ContainsKey("no-sln")),
+                output, error);
+            if (view.Hosts.Count > 1)
+                output.WriteLine("Not: ön yüzün geliştirme proxy'si tek backend'e gider (vite.config.ts, OZFW_API); birden çok host için gateway Aşama 5b'de.");
+            return hosts == Drift ? Drift : result;
+        }
+
+        internal sealed record ApplyOptions(bool DryRun, bool Check, bool Force, bool PartialTargets, bool NoSln);
+
+        /// <summary>
+        /// Üretilen dosyaları yazar (scaffold korunur, elle değiştirilen .g dosyası atlanır), manifest'i günceller, yeni
+        /// projeleri sln'e ekler ve sapmayı bildirir. Modül üretimi ve topoloji (host) üretimi ortak kullanır.
+        /// </summary>
+        internal static int ApplyFiles(IReadOnlyList<GeneratedFile> files, string manifestKey, string root, (string Solution, string Folder)? solutionTarget,
+            ApplyOptions o, TextWriter output, TextWriter error)
+        {
             GenerationManifest manifest;
             try
             {
@@ -181,7 +269,7 @@ namespace OzFw.ScribanCodeGen.Cli
                 return UsageError;
             }
 
-            var moduleKey = GenerationManifest.Key(model.NamespaceRoot!, model.Module);
+            var moduleKey = manifestKey;
             var hashes = manifest.For(moduleKey);
             var previous = new Dictionary<string, string>(hashes, StringComparer.Ordinal);
             var createdProjects = new List<string>();
@@ -206,7 +294,7 @@ namespace OzFw.ScribanCodeGen.Cli
                 // git autocrlf checkout'ta satır sonlarını CRLF yapabilir; yalnızca içerik farkı sayılır
                 else if (existing.Replace("\r\n", "\n") == file.Content.Replace("\r\n", "\n"))
                     status = "değişmedi";
-                else if (!force && HandEdited(existing, previous.GetValueOrDefault(key)) is { } reason)
+                else if (!o.Force && HandEdited(existing, previous.GetValueOrDefault(key)) is { } reason)
                 {
                     status = $"atlandı: {reason} (--force ile üzerine yazılır)";
                     skipped++;
@@ -214,11 +302,11 @@ namespace OzFw.ScribanCodeGen.Cli
                 }
                 else
                 {
-                    status = dryRun ? "güncellenecek" : "güncellendi";
+                    status = o.DryRun ? "güncellenecek" : "güncellendi";
                     drift++;
                 }
 
-                if (!dryRun && (status == "yeni" || status == "güncellendi"))
+                if (!o.DryRun && (status == "yeni" || status == "güncellendi"))
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
                     File.WriteAllText(fullPath, file.Content, new UTF8Encoding(false));
@@ -234,7 +322,7 @@ namespace OzFw.ScribanCodeGen.Cli
             // Önceki üretimde olup artık üretilmeyen dosyalar (model/paket değişti): silinmez, bildirilir.
             // --only ile hedeflerin bir kısmı üretildiyse diğer hedeflerin dosyaları yetim sayılmaz.
             var generated = new HashSet<string>(files.Select(f => f.RelativePath.Replace('\\', '/')), StringComparer.Ordinal);
-            foreach (var orphan in previous.Keys.Where(k => !onlyGiven && !generated.Contains(k)).ToList())
+            foreach (var orphan in previous.Keys.Where(k => !o.PartialTargets && !generated.Contains(k)).ToList())
             {
                 if (File.Exists(Path.Combine(root, orphan)))
                 {
@@ -244,24 +332,24 @@ namespace OzFw.ScribanCodeGen.Cli
                 hashes.Remove(orphan);
             }
 
-            if (createdProjects.Count > 0 && CSharpLayerGenerator.SolutionTarget(pack, model) is { } target)
+            if (createdProjects.Count > 0 && solutionTarget is { } target)
             {
                 var (solution, folder) = target;
                 var sln = Path.Combine(root, solution);
-                if (options.ContainsKey("no-sln") || !File.Exists(sln))
+                if (o.NoSln || !File.Exists(sln))
                     output.WriteLine($"Yeni projeler sln'e eklenmedi. Elle: dotnet sln \"{solution}\" add --solution-folder {folder} <csproj>");
-                else if (dryRun)
+                else if (o.DryRun)
                     output.WriteLine($"  [sln'e eklenecek] {createdProjects.Count} proje → {solution} ({folder})");
                 else
                     AddToSolution(sln, folder, createdProjects, output, error);
             }
 
-            if (!dryRun && (!SameHashes(previous, hashes) || !File.Exists(Path.Combine(root, GenerationManifest.RelativePath))))
+            if (!o.DryRun && (!SameHashes(previous, hashes) || !File.Exists(Path.Combine(root, GenerationManifest.RelativePath))))
                 manifest.Save(root);
 
             if (skipped > 0)
                 error.WriteLine($"Uyarı: {skipped} dosya atlandı (yukarıdaki 'atlandı' satırları).");
-            if (check)
+            if (o.Check)
             {
                 if (drift > 0)
                 {
@@ -271,7 +359,7 @@ namespace OzFw.ScribanCodeGen.Cli
                 output.WriteLine("Check: üretilmiş dosyalar modelle uyumlu.");
                 return Ok;
             }
-            if (dryRun)
+            if (o.DryRun)
                 output.WriteLine("Dry-run: hiçbir dosya yazılmadı.");
             return Ok;
         }
@@ -314,7 +402,7 @@ namespace OzFw.ScribanCodeGen.Cli
         }
 
         private static readonly string[] GenerateFlags = ["dry-run", "check", "help", "force", "no-sln"];
-        private static readonly string[] GenerateValued = ["model", "root", "only", "module", "schema", "namespace", "export-model", "api-port", "pack", "frontend"];
+        private static readonly string[] GenerateValued = ["model", "topology", "root", "only", "module", "schema", "namespace", "export-model", "api-port", "pack", "frontend"];
 
         internal static Dictionary<string, string?> ParseArgs(string[] args, IReadOnlyCollection<string> flags, IReadOnlyCollection<string> valued)
         {

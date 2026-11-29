@@ -1,0 +1,11 @@
+{
+  "ConnectionStrings": {
+    "Default": "Host=localhost;Port=5432;Database={{ host.DatabaseName }};Username=postgres;Password=postgres"
+  },
+  "Jwt": {
+    "SecretKey": "yalnizca-gelistirme-icin-en-az-32-karakterlik-anahtar"
+  },
+  "Database": {
+    "CreateTablesWithoutMigrations": true
+  }
+}

@@ -1,6 +1,10 @@
 {
   "version": 1,
   "modules": {
+    "USBS.#hosts": {
+      "Projects/backend/USBS/Hosts/USBS.Hosts.Api/Modules.g.cs": "eeeca5a5f26aa7092d177d9e7704c27f695c52dbdbac8f26ac8775198cb36251",
+      "Projects/backend/USBS/Hosts/USBS.Hosts.Api/Modules.g.props": "19ce04e7a46b5b9bcd02f165b9b7792202f6e132d169aa701921dc2fc48548f7"
+    },
     "USBS.Organizasyon": {
       "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon.Contracts/OrganizasyonPermissions.g.cs": "980567e05790ad6dc793f2c3a1b5c23e1fe19c86ee4ceb0b720f4c6bad6f4549",
       "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon.Tests/OrganizasyonArchitectureTests.g.cs": "f42fc7aaf18a09caefcd6a52b1a7e84af8c57d3fd734f1c60f9e6eb6ecffb2ae",
@@ -19,11 +23,11 @@
       "Projects/frontend/USBS/src/moduller/organizasyon/menu.gen.ts": "a10a92eec7cbf93c3ae362d771e8e08bf3c7b3ac31a8bb023df116da119ac5a7",
       "Projects/frontend/USBS/src/moduller/organizasyon/sayfalar.gen.test.tsx": "e3afe28e01a22ccc34f541400b2e97500a6528ba51e8bf7c79754f1a6f119261",
       "Projects/frontend/USBS/src/ozfw/alanlar.gen.tsx": "77abd8e0865cb333cb86cb218796a4fb42445100d822eabbd0a00a6c2f56ba02",
-      "Projects/frontend/USBS/src/ozfw/api.gen.ts": "7aa3812a48b2f88e2db78819bc8836029e49d1387ad292f92bb799f977e28940",
+      "Projects/frontend/USBS/src/ozfw/api.gen.ts": "d134219b594bd0fd3861999259c4c705022790954781338508a05e76e1653191",
       "Projects/frontend/USBS/src/ozfw/bicim.gen.ts": "a3eb0652634dcc02da414906e54f2667b0171100a65ef5017fbd953975bc2004",
       "Projects/frontend/USBS/src/ozfw/bildirim.gen.tsx": "49d73b479b39af5b0ba1c97bc864530cb3c615d846dd801648fa29c9b8b12a2b",
       "Projects/frontend/USBS/src/ozfw/menu.gen.ts": "4d1453aa6cb712a5ad189ba78cf46ba77209d09e96a3a352a4a7c8a04f3bbe4a",
-      "Projects/frontend/USBS/src/ozfw/oturum.gen.ts": "f62392f822af4f2b687bcf2eac96d3a1e45a2bfe6076ba66b69c249b37a6772c",
+      "Projects/frontend/USBS/src/ozfw/oturum.gen.ts": "e134df7ad2c2b56e52f2e4d882af4a9f5522ee0c51f931ff696ea96107babe61",
       "Projects/frontend/USBS/src/ozfw/ozfw.gen.test.tsx": "a5bb46404d9876f1e048b6b3cbfcfe0618523aa4d8079a7ca654103e9060ff15",
       "Projects/frontend/USBS/src/ozfw/sayfalar.gen.tsx": "fd452bad2337a7a76bcc165480f29d33dc05406a188e8a0bf763a0686ecefd83",
       "Projects/frontend/USBS/src/ozfw/sorgu.gen.ts": "748d3a86f23a6f294ea692afc0b1de7f5b25eb86de4c05b3d4a62e6130b0adfa",
@@ -100,14 +104,14 @@
       "Projects/frontend/USBS/src/moduller/stok/menu.gen.ts": "0cfcb587275412e844160fb3d7fcfb383878e728541a363f43569623947cc83a",
       "Projects/frontend/USBS/src/moduller/stok/sayfalar.gen.test.tsx": "9b5c94f91fc7bfb0d6200458254199ae626827682da406472b5829f23aa41e15",
       "Projects/frontend/USBS/src/moduller/stok/StokBakiyeSayfasi.gen.tsx": "ab4154adb22378b3b251cffe2946812a2fef42f2cf6d37de4616b93e200fccef",
-      "Projects/frontend/USBS/src/moduller/stok/StokHareketSayfasi.gen.tsx": "2cbdc2b3966f7bbbd85319e2de3fd7591da1d213d92f18d6a3ee23126c4a50ec",
+      "Projects/frontend/USBS/src/moduller/stok/StokHareketSayfasi.gen.tsx": "c1cd7e009c913f1f4c35aeb61d10e01f977069031f1b025cb891b921bd867a44",
       "Projects/frontend/USBS/src/moduller/stok/StokKartiSayfasi.gen.tsx": "ff2a71ab3c1624657358f3facb56ef54f747923863faae62263a1d2397b1a9a9",
       "Projects/frontend/USBS/src/ozfw/alanlar.gen.tsx": "77abd8e0865cb333cb86cb218796a4fb42445100d822eabbd0a00a6c2f56ba02",
-      "Projects/frontend/USBS/src/ozfw/api.gen.ts": "7aa3812a48b2f88e2db78819bc8836029e49d1387ad292f92bb799f977e28940",
+      "Projects/frontend/USBS/src/ozfw/api.gen.ts": "d134219b594bd0fd3861999259c4c705022790954781338508a05e76e1653191",
       "Projects/frontend/USBS/src/ozfw/bicim.gen.ts": "a3eb0652634dcc02da414906e54f2667b0171100a65ef5017fbd953975bc2004",
       "Projects/frontend/USBS/src/ozfw/bildirim.gen.tsx": "49d73b479b39af5b0ba1c97bc864530cb3c615d846dd801648fa29c9b8b12a2b",
       "Projects/frontend/USBS/src/ozfw/menu.gen.ts": "4d1453aa6cb712a5ad189ba78cf46ba77209d09e96a3a352a4a7c8a04f3bbe4a",
-      "Projects/frontend/USBS/src/ozfw/oturum.gen.ts": "f62392f822af4f2b687bcf2eac96d3a1e45a2bfe6076ba66b69c249b37a6772c",
+      "Projects/frontend/USBS/src/ozfw/oturum.gen.ts": "e134df7ad2c2b56e52f2e4d882af4a9f5522ee0c51f931ff696ea96107babe61",
       "Projects/frontend/USBS/src/ozfw/ozfw.gen.test.tsx": "a5bb46404d9876f1e048b6b3cbfcfe0618523aa4d8079a7ca654103e9060ff15",
       "Projects/frontend/USBS/src/ozfw/sayfalar.gen.tsx": "fd452bad2337a7a76bcc165480f29d33dc05406a188e8a0bf763a0686ecefd83",
       "Projects/frontend/USBS/src/ozfw/sorgu.gen.ts": "748d3a86f23a6f294ea692afc0b1de7f5b25eb86de4c05b3d4a62e6130b0adfa",

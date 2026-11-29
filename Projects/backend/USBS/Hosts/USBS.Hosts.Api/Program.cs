@@ -1,0 +1,43 @@
+// Api host'u: topolojide bu host'a verilen modülleri (Organizasyon, Stok) tek süreçte çalıştırır.
+// Bu dosya bir kez üretildi ve size aittir; modül listesi Modules.g.cs'te (topolojiden her üretimde yenilenir).
+using OzFw.Modular.Modules;
+using OzFw.Modular.Security;
+using OzFw.Modular.Web;
+using Scalar.AspNetCore;
+using USBS.Hosts.Api;
+
+var builder = WebApplication.CreateBuilder(args);
+var modules = HostModules.All;
+
+builder.Services.AddOzFwModularWeb();
+builder.Services.AddOzFwSecurity(builder.Configuration);
+builder.Services.AddOzFwModuleOpenApi(modules);
+if (builder.Environment.IsDevelopment())
+{
+    // Kimlik modülü bağlanana kadar: herkese tüm izinler + POST /api/dev/token. Üretimde açılmaz.
+    builder.Services.AddOzFwDevelopmentIdentity();
+}
+
+builder.AddOzFwModules(modules);
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapOzFwModules();
+app.MapOpenApi();
+app.MapHealthChecks("/health");
+if (app.Environment.IsDevelopment())
+{
+    app.MapScalarApiReference();   // /scalar: modül başına OpenAPI dokümanları
+    app.MapOzFwDevelopmentToken();
+}
+
+// Migration'lar (ya da geliştirmede Database:CreateTablesWithoutMigrations) ve seed, bağımlılık sırasıyla
+await app.InitializeOzFwModulesAsync();
+await app.RunAsync();
+
+/// <summary>WebApplicationFactory ile test için.</summary>
+public partial class Program;

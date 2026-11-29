@@ -403,6 +403,18 @@ Paketler yerel npm önbelleğinden çevrimdışı kuruldu. **Ertelenenler:** lis
 ucuyla birlikte), giriş sayfası ve kimlik bağlantısı (şimdilik `ayarlar.ts`), ayrıntılı özelleştirme yuvaları, e2e
 testleri (çalışan modüler host Aşama 5'te).
 
+**Aşama 5a uygulandı (`feature/topology`, 29 Kasım 2026):** `ozfw.topology.yaml` (modeller + host → modüller) ve
+`--topology`: tek komut tüm modülleri (backend + ön yüz) ve host projelerini üretir (`modular-host` paketi;
+`Modules.g.cs` + `Modules.g.props` topolojiden, `Program.cs` / ayarlar bir kez). Doğrulama: modül tek host'ta, portlar ve
+adlar tekil, bağımlı modüller aynı host'ta. OzFw.Modular'a geliştirme desteği eklendi: `AddOzFwDevelopmentIdentity` +
+`POST /api/dev/token` (yalnızca Development) ve `Database:CreateTablesWithoutMigrations` (migration'ı olmayan modülün boş
+şemasını modelden kurar). **Uçtan uca doğrulandı:** üretilen `USBS.Hosts.Api` gerçek PostgreSQL 17'de (Docker) açıldı,
+tablolar bağımlılık sırasıyla kuruldu; üretilen ön yüzden depo/birim/stok kartı, satırlı malzeme fişi (`MF2026000001`)
+oluşturuldu ve onaylandı → outbox → Stok işleyicisi → stok hareketi + bakiye (150); ters kayıt 201, ikinci deneme 409,
+bakiye 0. Bu, aynı modelden üretilen backend + ön yüz + host'un birlikte çalıştığı ilk doğrulama. **Kapsam kararı:**
+mikroservis kısmı (Contracts HTTP istemcisi, broker dağıtıcısı, YARP gateway, compose — Aşama 5b) ihtiyaç kanıtlanana kadar
+ertelendi (§8'deki "mikroservis bedava sanılması" riski); sıradaki Aşama 6 (justERP pilotu + `dotnet tool` paketleme).
+
 Toplam ~13-19 hafta. **Asgari değerli dilim** (aşama 0-2 + 6, frontend'siz, monolit-only): ~7-10 hafta; justERP'de
 kalan tanım tablolarını ve belge iskeletlerini üretmeye yeter.
 
