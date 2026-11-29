@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="{{ relroot v.contracts }}\Frameworks\OzFw\OzFw.Modular\OzFw.Modular.Abstractions\OzFw.Modular.Abstractions.csproj" />
+    {{ framework "OzFw.Modular.Abstractions" v.contracts }}
   </ItemGroup>
 
 </Project>

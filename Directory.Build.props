@@ -6,4 +6,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+
+  <!-- NuGet olarak yayınlanan OzFW paketlerinin (OzFw.Modular.*, OzFw.Tool) ortak sürümü ve meta verisi.
+       Üretici bu sürümü (ozfw sürüm bilgisi) ve 'ozfw init'in Directory.Packages.props'unda kullanır. -->
+  <PropertyGroup>
+    <OzFwVersion>0.6.0</OzFwVersion>
+    <Authors>OzFW</Authors>
+    <RepositoryUrl>https://github.com/aozan88/ozfw</RepositoryUrl>
+  </PropertyGroup>
 </Project>

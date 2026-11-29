@@ -43,7 +43,7 @@ namespace OzFw.ScribanCodeGen.Code
         public static IReadOnlyList<GeneratedFile> Generate(CodeGenModel model, int apiPort = DefaultApiPort) =>
             Generate(PackCatalog.Load(model.Pack ?? PackCatalog.DefaultPack), model, apiPort);
 
-        public static IReadOnlyList<GeneratedFile> Generate(PackDefinition pack, CodeGenModel model, int apiPort = DefaultApiPort)
+        public static IReadOnlyList<GeneratedFile> Generate(PackDefinition pack, CodeGenModel model, int apiPort = DefaultApiPort, FrameworkReference framework = FrameworkReference.Project)
         {
             var unsupported = model.Entities
                 .SelectMany(e => e.Fields.Concat(e.Lines?.Fields ?? new()).Where(f => f.Type == TypeMap.Geometry).Select(f => $"{e.Name}.{f.Name}"))
@@ -54,7 +54,7 @@ namespace OzFw.ScribanCodeGen.Code
                     .ToList());
 
             var m = ModuleView.From(model, apiPort);
-            var renderer = new PackRenderer(pack, m);
+            var renderer = new PackRenderer(pack, m, framework: framework);
             var files = new List<GeneratedFile>();
 
             foreach (var output in pack.Outputs)
@@ -97,9 +97,9 @@ namespace OzFw.ScribanCodeGen.Code
         }
 
         /// <summary>Topolojiden host projeleri (paketin <c>scope: host</c> çıktıları; şablonlarda <c>t</c> ve <c>host</c>).</summary>
-        public static IReadOnlyList<GeneratedFile> GenerateHosts(PackDefinition pack, TopologyView topology)
+        public static IReadOnlyList<GeneratedFile> GenerateHosts(PackDefinition pack, TopologyView topology, FrameworkReference framework = FrameworkReference.Project)
         {
-            var renderer = new PackRenderer(pack, null, topology);
+            var renderer = new PackRenderer(pack, null, topology, framework);
             var files = new List<GeneratedFile>();
             foreach (var output in pack.Outputs)
             {
@@ -132,11 +132,14 @@ namespace OzFw.ScribanCodeGen.Code
             private readonly Dictionary<string, Template> _cache = new();
             private readonly ScriptObject _variables = new();
 
-            public PackRenderer(PackDefinition pack, ModuleView? module, TopologyView? topology = null)
+            private readonly FrameworkReference _framework;
+
+            public PackRenderer(PackDefinition pack, ModuleView? module, TopologyView? topology = null, FrameworkReference framework = FrameworkReference.Project)
             {
                 _pack = pack;
                 _module = module;
                 _topology = topology;
+                _framework = framework;
                 foreach (var (name, expression) in pack.Variables)
                     _variables[name] = Inline(expression, null).Trim();
             }
@@ -184,12 +187,21 @@ namespace OzFw.ScribanCodeGen.Code
                     renamer: member => member.Name);
                 globals["v"] = _variables;
                 globals.Import("relroot", new Func<string, string>(RelativeRoot));
+                globals.Import("framework", new Func<string, string, string>(FrameworkReferenceXml));
                 var context = new TemplateContext { MemberRenamer = member => member.Name, StrictVariables = true };
                 context.PushGlobal(globals);
                 return context;
             }
 
             /// <summary>Repo köküne göreli klasörden köke giden yol: "a/b/c" → "..\..\..".</summary>
+            /// <summary>
+            /// OzFW kütüphanesine referans: repo içinde (Frameworks/OzFw/OzFw.Modular var) proje referansı, dışında NuGet
+            /// paketi (sürüm Directory.Packages.props'tan). Şablonda: <c>{{ framework "OzFw.Modular" v.project }}</c>.
+            /// </summary>
+            private string FrameworkReferenceXml(string name, string projectDir) => _framework == FrameworkReference.Package
+                ? $"<PackageReference Include=\"{name}\" />"
+                : $"<ProjectReference Include=\"{RelativeRoot(projectDir)}\\Frameworks\\OzFw\\OzFw.Modular\\{name}\\{name}.csproj\" />";
+
             private static string RelativeRoot(string dir) =>
                 string.Join("\\", dir.Split('/', '\\', StringSplitOptions.RemoveEmptyEntries).Select(_ => ".."));
         }

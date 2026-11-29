@@ -1,7 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- OzFW kod üreticisi; 'dotnet tool' olarak paketlenir: dotnet tool install OzFw.Tool → ozfw gen | check | import | init -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>ozfw</ToolCommandName>
+    <PackageId>OzFw.Tool</PackageId>
+    <Version>$(OzFwVersion)</Version>
+    <Description>OzFW: domain modelinden modüler backend (OzFw.Modular), React ön yüzü ve host üretimi; veritabanından taslak model.</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -9,9 +15,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Şablonlar çalışma dizininden bağımsız bulunabilsin -->
-    <None Include="Templates\**" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="Packs\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Şablonlar çalışma dizininden bağımsız bulunabilsin (araç paketinde de) -->
+    <None Include="Templates\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="Packs\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -19,5 +25,17 @@
     <PackageReference Include="YamlDotNet" />
     <PackageReference Include="Npgsql" />
   </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="OzFwVersion" Value="$(OzFwVersion)" />
+  </ItemGroup>
+
+  <!-- Üretilen kodun kullandığı paketlerin sürümleri (Directory.Packages.props'tan): 'ozfw init' yeni çözümün
+       Directory.Packages.props'unu bunlarla yazar, 'ozfw gen' eksik olanları bildirir. -->
+  <Target Name="OzFwPackageVersionMetadata" BeforeTargets="GetAssemblyAttributes">
+    <ItemGroup>
+      <AssemblyMetadata Include="PackageVersion:%(PackageVersion.Identity)" Value="%(PackageVersion.Version)" />
+    </ItemGroup>
+  </Target>
 
 </Project>

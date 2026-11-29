@@ -415,6 +415,18 @@ bakiye 0. Bu, aynı modelden üretilen backend + ön yüz + host'un birlikte ça
 mikroservis kısmı (Contracts HTTP istemcisi, broker dağıtıcısı, YARP gateway, compose — Aşama 5b) ihtiyaç kanıtlanana kadar
 ertelendi (§8'deki "mikroservis bedava sanılması" riski); sıradaki Aşama 6 (justERP pilotu + `dotnet tool` paketleme).
 
+**Aşama 6a (paketleme) uygulandı (`feature/ozfw-tool`, 29 Kasım 2026):** üretici `OzFw.Tool` (`dotnet tool`, komut
+`ozfw`): `init`, `gen`, `check`, `import`, `--version`; `gen`/`check` topolojiyi kökte ya da `model/` altında kendisi
+bulur. `OzFw.Modular.Abstractions`, `OzFw.Modular`, `OzFw.Modular.Testing` NuGet paketi (ortak `OzFwVersion` 0.6.0).
+Üretilen projeler OzFW'ye repo içinde göreli proje referansıyla, dışında paket referansıyla bağlanır (`--framework auto`);
+paket sürümleri merkezi paket yönetiminden, eksikleri `gen` bildirir. `ozfw init` yeni çözümün `global.json`,
+`Directory.Build.props`, `Directory.Packages.props` (aracın derlendiği sürümlerle), sln, topoloji ve örnek modelini yazar.
+**Repo dışında doğrulandı:** paketler yerel bir klasöre üretildi, araç oraya kuruldu; boş bir klasörde `ozfw init` → `ozfw gen`
+→ `dotnet build` (0 hata, 0 uyarı) → `dotnet test` (3/3) → ön yüz build + 12 vitest; paket modundaki host gerçek
+PostgreSQL'de açıldı (kategori/ürün oluşturma, tekillik 409). §6'daki "3-5 komut" akışı böylece çalışır: `ozfw init`,
+`ozfw gen`, `dotnet test`, `dotnet run`. **Kalan (Aşama 6b):** justERP pilotu (ADR-0008 için takım kararı), paketlerin iç
+NuGet beslemesine yayımlanması (CI yok), `ozfw add entity|command` yardımcıları.
+
 Toplam ~13-19 hafta. **Asgari değerli dilim** (aşama 0-2 + 6, frontend'siz, monolit-only): ~7-10 hafta; justERP'de
 kalan tanım tablolarını ve belge iskeletlerini üretmeye yeter.
 

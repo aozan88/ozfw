@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="{{ relroot v.project }}\Frameworks\OzFw\OzFw.Modular\OzFw.Modular\OzFw.Modular.csproj" />
+    {{ framework "OzFw.Modular" v.project }}
     <ProjectReference Include="..\{{ v.ns }}.Contracts\{{ v.ns }}.Contracts.csproj" />
   </ItemGroup>
 

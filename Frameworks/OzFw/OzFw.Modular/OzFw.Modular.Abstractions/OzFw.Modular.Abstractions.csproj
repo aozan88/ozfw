@@ -3,6 +3,9 @@
   <!-- Modüllerin Contracts projelerinin bağlanabileceği tek OzFW paketi: bağımlılık yok. -->
   <PropertyGroup>
     <RootNamespace>OzFw.Modular</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Version>$(OzFwVersion)</Version>
+    <PackageId>OzFw.Modular.Abstractions</PackageId>
   </PropertyGroup>
 
 </Project>

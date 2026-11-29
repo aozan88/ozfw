@@ -72,6 +72,19 @@ Gerçek şifreleri repoya yazmayın; `dotnet user-secrets` ya da ortam değişke
 
 Kod üretici `Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen` altındadır. Ayrıntılı belge: [docs/codegen.md](docs/codegen.md).
 
+**Başka bir çözümde (ozfw aracı).** Üretici `OzFw.Tool` adlı bir `dotnet tool`'dur; üretilen kod `OzFw.Modular*` NuGet
+paketlerine bağlanır (paketleme: [docs/codegen.md](docs/codegen.md#araç-ozfw-ve-paketler)). Boş bir klasörden çalışan
+bir çözüme dört komut:
+
+```bash
+ozfw init --namespace Erp --module Satis      # topoloji, örnek model, global.json, Directory.*.props, sln
+ozfw gen                                      # modüller (backend + ön yüz) + host
+dotnet test --solution Projects/backend/Erp/Erp.sln
+dotnet run --project Projects/backend/Erp/Hosts/Erp.Hosts.Api
+```
+
+Bu repo içinde aşağıdaki örneklerde araç yerine `dotnet run --project .../OzFw.ScribanCodeGen --` kullanılır.
+
 **1. Modeli yazın** (ya da analiz ekibinin diyagramını/CSV'sini olduğu gibi kullanın). Aynı modelin dört biçimi
 [`samples/codegen/`](samples/codegen) altında; dördü birebir aynı çıktıyı verir.
 

@@ -3,6 +3,9 @@
   <!-- Modüler çekirdek: modül sözleşmesi, modül DbContext'i + outbox/inbox, izinler, yanıt zarfı. -->
   <PropertyGroup>
     <RootNamespace>OzFw.Modular</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Version>$(OzFwVersion)</Version>
+    <PackageId>OzFw.Modular</PackageId>
   </PropertyGroup>
 
   <ItemGroup>
