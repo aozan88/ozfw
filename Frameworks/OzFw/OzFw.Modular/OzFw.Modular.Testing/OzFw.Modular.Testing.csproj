@@ -3,6 +3,9 @@
   <!-- Modül sınırı kuralları: üretilen mimari test projesi bunları çağırır (test çatısından bağımsız). -->
   <PropertyGroup>
     <RootNamespace>OzFw.Modular.Testing</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Version>$(OzFwVersion)</Version>
+    <PackageId>OzFw.Modular.Testing</PackageId>
   </PropertyGroup>
 
   <ItemGroup>

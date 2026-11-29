@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="{{ relroot v.tests }}\Frameworks\OzFw\OzFw.Modular\OzFw.Modular.Testing\OzFw.Modular.Testing.csproj" />
+    {{ framework "OzFw.Modular.Testing" v.tests }}
     <ProjectReference Include="..\{{ v.ns }}\{{ v.ns }}.csproj" />
   </ItemGroup>
 

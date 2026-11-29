@@ -11,7 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="{{ relroot (v.backend + "/Hosts/" + host.ProjectName) }}\Frameworks\OzFw\OzFw.Modular\OzFw.Modular\OzFw.Modular.csproj" />
+    {{ framework "OzFw.Modular" (v.backend + "/Hosts/" + host.ProjectName) }}
   </ItemGroup>
 
   <Import Project="Modules.g.props" Condition="Exists('Modules.g.props')" />

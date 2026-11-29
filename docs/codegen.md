@@ -14,14 +14,55 @@ seçilen **şablon paketinin** kurallarıyla doğrular ve paketin tanımladığ�
 - `samples/modular/stok.yaml` → `Projects/backend/USBS/Modules/Stok` (modular-rest; birim/stok kartı tanımı,
   malzeme fişi belgesi, stok hareketi defteri) ve `Projects/frontend/USBS` (react-prime)
 
-## Çalıştırma
+## Araç (`ozfw`) ve paketler
 
-Repo kökünden:
+Üretici `OzFw.Tool` adlı bir `dotnet tool`'dur (komut: `ozfw`); üretilen kodun bağlandığı kütüphaneler NuGet paketidir:
+`OzFw.Modular.Abstractions` (Contracts'lar), `OzFw.Modular` (modül, host), `OzFw.Modular.Testing` (mimari testler). Hepsi
+aynı sürümü taşır (`Directory.Build.props` → `OzFwVersion`).
 
 ```bash
-dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --model samples/codegen/ornek.dbml --dry-run
-dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --topology samples/modular/ozfw.topology.yaml   # tüm çözüm
+# Paketleri üret (iç NuGet beslemesine ya da bir klasöre)
+dotnet pack Frameworks/OzFw/OzFw.Modular/OzFw.Modular.Abstractions -c Release -o artifacts/nupkg
+dotnet pack Frameworks/OzFw/OzFw.Modular/OzFw.Modular -c Release -o artifacts/nupkg
+dotnet pack Frameworks/OzFw/OzFw.Modular/OzFw.Modular.Testing -c Release -o artifacts/nupkg
+dotnet pack Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -c Release -o artifacts/nupkg
+dotnet tool install --global OzFw.Tool --add-source artifacts/nupkg
 ```
+
+| Komut | Ne yapar |
+|---|---|
+| `ozfw init [--namespace Kök] [--module Ad] [--dir klasör] [--feed klasör\|url]` | Yeni çözüm: `ozfw.topology.yaml`, `model/<modül>.yaml` (örnek tanımlar), `global.json` (test: Microsoft Testing Platform), `Directory.Build.props` (net10.0), `Directory.Packages.props` (merkezi paket yönetimi; OzFW ve üretilen kodun paket sürümleri, araçla uyumlu), `Projects/backend/<Kök>/<Kök>.sln`, `.gitignore`, `--feed` ile `nuget.config`. Var olan dosyaya dokunmaz (`--force` hariç) |
+| `ozfw gen [seçenekler]` | Üretim. `--model`/`--topology` verilmezse `<root>/ozfw.topology.yaml`, sonra `<root>/model/ozfw.topology.yaml` |
+| `ozfw check [seçenekler]` | `gen --check`: üretim güncel değilse 3 ile çıkar (CI) |
+| `ozfw import --from-db ...` | Veritabanından taslak model (aşağıda) |
+| `ozfw --version`, `ozfw help` | Sürüm, komut listesi (argümansız çalıştırma da yardım gösterir) |
+
+Yeni bir çözümde tipik akış:
+
+```bash
+ozfw init --namespace Erp --module Satis --feed \\sunucu\nuget
+ozfw gen
+dotnet test --solution Projects/backend/Erp/Erp.sln
+dotnet run --project Projects/backend/Erp/Hosts/Erp.Hosts.Api
+```
+
+**OzFW kütüphanelerine referans (`--framework auto|project|package`):** varsayılan `auto`, kökte
+`Frameworks/OzFw/OzFw.Modular` varsa (bu repo) göreli `ProjectReference`, yoksa `PackageReference` üretir. Üretilen proje
+dosyaları sürüm yazmaz (merkezi paket yönetimi); paket modunda `Directory.Packages.props`'ta eksik olan paketler
+`<PackageVersion .../>` satırlarıyla bildirilir (var olan bir çözüme, ör. justERP'ye eklerken). Proje dosyaları scaffold
+olduğu için referans biçimi dosya ilk üretilirken belirlenir. classic-usbs paketi yalnızca bu repo içinde kullanılır
+(bağlandığı OzFw.ServiceBase/ApiBase kütüphaneleri paketlenmiyor).
+
+## Çalıştırma
+
+Repo kökünden (araç kurulu değilken `dotnet run` ile; `ozfw <komut>` ile aynı):
+
+```bash
+dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- gen --model samples/codegen/ornek.dbml --dry-run
+dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- gen --topology samples/modular/ozfw.topology.yaml   # tüm çözüm
+```
+
+Komutsuz yazım (`-- --model ...`) geriye uyum için çalışmaya devam eder.
 
 | Seçenek | Açıklama |
 |---|---|
@@ -44,7 +85,7 @@ Satır durumları: `yeni`, `güncellendi`, `değişmedi`, `korundu` (scaffold do
 model/paket değişince düştü; silinmez, bildirilir).
 
 Çıkış kodları: `0` başarılı, `1` model okunamadı ya da doğrulanamadı (tüm hatalar listelenir), `2` hatalı kullanım,
-`3` `--check` sapma buldu. Argümansız çalıştırılırsa eski (sabit listeli) şablon akışı çalışır.
+`3` `--check` sapma buldu. Argümansız çalıştırma komut listesini gösterir; eski (sabit listeli) şablon demosu yalnızca `eski-ornek` komutuyla çalışır.
 
 ### Manifest ve sapma
 

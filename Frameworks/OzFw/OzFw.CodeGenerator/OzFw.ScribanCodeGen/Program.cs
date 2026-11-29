@@ -7,8 +7,9 @@ class Program
 {
     static async Task Main(string[] args)
     {
-        // Argümanla çalıştırılırsa model tabanlı üretim (bkz. Cli/CodeGenCli.cs); argümansız eski akış devam eder
-        if (args.Length > 0)
+        // ozfw komutları (bkz. Cli/CodeGenCli.cs). Eski sabit listeli şablon demosu yalnızca 'eski-ornek' ile çalışır
+        // (argümansız çalıştırma artık yardım gösterir; geçerli klasöre dosya yazmaz).
+        if (args is not ["eski-ornek"])
         {
             Environment.ExitCode = OzFw.ScribanCodeGen.Cli.CodeGenCli.Run(args);
             return;

@@ -20,13 +20,30 @@ namespace OzFw.ScribanCodeGen.Cli
 
         private static readonly string[] Targets = { "sql", "code", "frontend", "host" };
 
+        /// <summary>Komut listesi (ozfw help).</summary>
+        private const string Commands = """
+            OzFW: domain modelinden modüler backend, ön yüz ve host üretimi.
+
+            Komutlar:
+              ozfw init [--namespace <Kök>] [--module <Ad>] [--dir <klasör>]   Yeni çözüm iskeleti (topoloji, örnek model, props, sln)
+              ozfw gen [seçenekler]                                          Üret (varsayılan: ./ozfw.topology.yaml ya da ./model/ozfw.topology.yaml)
+              ozfw check [seçenekler]                                        Üretim güncel mi (CI; sapmada 3 ile çıkar)
+              ozfw import --from-db <bağlantı | env:AD> [--out <klasör>]     Veritabanından taslak model
+              ozfw --version
+
+            Ayrıntılar: ozfw gen --help, ozfw import --help, ozfw init --help. Belge: docs/codegen.md
+            """;
+
         private const string Usage = """
             Kullanım:
-              OzFw.ScribanCodeGen --model <dosya> | --topology <dosya> [--root <klasör>] [--pack <ad|klasör>] [--frontend <ad|klasör>]
-                                  [--only sql,code,frontend] [--dry-run | --check] [--force] [--module <Ad>] [--schema <şema>]
-                                  [--namespace <Kök>] [--api-port <port>] [--no-sln] [--export-model <dosya.json>]
+              ozfw gen [--model <dosya> | --topology <dosya>] [--root <klasör>] [--pack <ad|klasör>] [--frontend <ad|klasör>]
+                       [--only sql,code,frontend,host] [--dry-run | --check] [--force] [--framework auto|project|package]
+                       [--module <Ad>] [--schema <şema>] [--namespace <Kök>] [--api-port <port>] [--no-sln] [--export-model <dosya.json>]
 
+              (--model / --topology verilmezse <root>/ozfw.topology.yaml, sonra <root>/model/ozfw.topology.yaml kullanılır)
               --topology      ozfw.topology.yaml: listedeki tüm modelleri (backend + ön yüz) ve host projelerini üretir
+              --framework     Üretilen projelerin OzFW kütüphanelerine bağlanışı: project (OzFW reposu içinde göreli proje
+                              referansı), package (NuGet; sürümler Directory.Packages.props'ta). Varsayılan auto: repo içindeyse project
               --model         Model dosyası: .yaml/.yml (modül modeli), .json (ara model), .csv, .dbml (dbdiagram.io),
                               .mmd/.mermaid (erDiagram)
               --root          Repo kökü (varsayılan: geçerli klasör). Yollar paketten gelir (classic-usbs:
@@ -54,8 +71,27 @@ namespace OzFw.ScribanCodeGen.Cli
             output ??= Console.Out;
             error ??= Console.Error;
 
-            if (args.Length > 0 && args[0] == "import")
-                return ImportCli.Run(args[1..], output, error);
+            switch (args.FirstOrDefault())
+            {
+                case null or "help" or "-h" or "--help" or "/?":
+                    output.WriteLine(Commands);
+                    return args.Length == 0 ? UsageError : Ok;
+                case "--version" or "version":
+                    output.WriteLine($"ozfw {ToolInfo.Version}");
+                    return Ok;
+                case "import":
+                    return ImportCli.Run(args[1..], output, error);
+                case "init":
+                    return InitCli.Run(args[1..], output, error);
+                case "gen":
+                    return Run(WithDefaultModel(args[1..]), output, error);
+                case "check":
+                    return Run(WithDefaultModel([.. args[1..], "--check"]), output, error);
+                case { } verb when !verb.StartsWith('-'):
+                    error.WriteLine($"Bilinmeyen komut: '{verb}'.");
+                    error.WriteLine(Commands);
+                    return UsageError;
+            }
 
             Dictionary<string, string?> options;
             try
@@ -154,6 +190,8 @@ namespace OzFw.ScribanCodeGen.Cli
                 error.WriteLine($"Geçersiz --api-port: '{portText}'.");
                 return UsageError;
             }
+            if (FrameworkMode(options, root, error) is not { } framework)
+                return UsageError;
 
             var files = new List<GeneratedFile>();
             try
@@ -161,7 +199,7 @@ namespace OzFw.ScribanCodeGen.Cli
                 if (only.Contains("sql"))
                     files.AddRange(PostgresDdlGenerator.Generate(model));
                 if (only.Contains("code"))
-                    files.AddRange(CSharpLayerGenerator.Generate(pack, model, apiPort));
+                    files.AddRange(CSharpLayerGenerator.Generate(pack, model, apiPort, framework));
                 if (only.Contains("frontend"))
                     files.AddRange(CSharpLayerGenerator.Generate(frontend!, model, apiPort));
             }
@@ -174,8 +212,62 @@ namespace OzFw.ScribanCodeGen.Cli
             if (options.TryGetValue("export-model", out var exportPath) && !string.IsNullOrWhiteSpace(exportPath))
                 files.Add(new GeneratedFile(Path.GetRelativePath(root, Path.GetFullPath(exportPath)), JsonModelReader.Write(model) + "\n"));
 
-            return ApplyFiles(files, GenerationManifest.Key(model.NamespaceRoot!, model.Module), root, CSharpLayerGenerator.SolutionTarget(pack, model),
+            var result = ApplyFiles(files, GenerationManifest.Key(model.NamespaceRoot!, model.Module), root, CSharpLayerGenerator.SolutionTarget(pack, model),
                 new ApplyOptions(dryRun, check, force, onlyGiven, options.ContainsKey("no-sln")), output, error);
+            if (framework == FrameworkReference.Package && !check)
+                ReportMissingPackageVersions(root, files, output);
+            return result;
+        }
+
+        /// <summary>gen/check: --model ya da --topology yoksa kökte (ya da model/ altında) ozfw.topology.yaml kullanılır.</summary>
+        private static string[] WithDefaultModel(string[] args)
+        {
+            if (args.Any(a => a is "--model" or "--topology" or "--help" or "-h" || a.StartsWith("--model=", StringComparison.Ordinal) || a.StartsWith("--topology=", StringComparison.Ordinal)))
+                return args;
+            var rootIndex = Array.IndexOf(args, "--root");
+            var root = rootIndex >= 0 && rootIndex + 1 < args.Length ? args[rootIndex + 1] : Directory.GetCurrentDirectory();
+            var found = new[] { "ozfw.topology.yaml", Path.Combine("model", "ozfw.topology.yaml") }
+                .Select(p => Path.Combine(root, p)).FirstOrDefault(File.Exists);
+            return found == null ? args : ["--topology", found, .. args];
+        }
+
+        /// <summary>Paket modunda üretilen csproj'ların kullandığı paketlerden Directory.Packages.props'ta olmayanları bildirir.</summary>
+        private static void ReportMissingPackageVersions(string root, IEnumerable<GeneratedFile> files, TextWriter output)
+        {
+            var needed = files.Where(f => f.RelativePath.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
+                .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(f.Content, "<PackageReference Include=\"([^\"]+)\"").Select(m => m.Groups[1].Value))
+                .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+            if (needed.Count == 0)
+                return;
+
+            var props = Path.Combine(root, "Directory.Packages.props");
+            var present = File.Exists(props)
+                ? System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(props), "<PackageVersion\\s+Include=\"([^\"]+)\"").Select(m => m.Groups[1].Value).ToHashSet(StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var missing = needed.Where(p => !present.Contains(p)).ToList();
+            if (missing.Count == 0)
+                return;
+
+            output.WriteLine(File.Exists(props)
+                ? "Not: üretilen projeler merkezi paket yönetimi kullanır; Directory.Packages.props'a ekleyin:"
+                : "Not: üretilen projeler merkezi paket yönetimi kullanır; Directory.Packages.props yok ('ozfw init' oluşturur). Gerekenler:");
+            foreach (var package in missing)
+                output.WriteLine($"    <PackageVersion Include=\"{package}\" Version=\"{ToolInfo.PackageVersions.GetValueOrDefault(package) ?? "?"}\" />");
+        }
+
+        private static FrameworkReference? FrameworkMode(Dictionary<string, string?> options, string root, TextWriter error) =>
+            options.GetValueOrDefault("framework")?.ToLowerInvariant() switch
+            {
+                null or "auto" => ToolInfo.Detect(root),
+                "project" => FrameworkReference.Project,
+                "package" => FrameworkReference.Package,
+                var other => Fail(error, $"Geçersiz --framework: '{other}' (auto, project, package).")
+            };
+
+        private static FrameworkReference? Fail(TextWriter error, string message)
+        {
+            error.WriteLine(message);
+            return null;
         }
 
         private static int Usage2(TextWriter error, string message)
@@ -216,7 +308,7 @@ namespace OzFw.ScribanCodeGen.Cli
             var passthrough = new List<string>();
             foreach (var flag in new[] { "dry-run", "check", "force", "no-sln" }.Where(options.ContainsKey))
                 passthrough.Add("--" + flag);
-            foreach (var key in new[] { "root", "only", "frontend" }.Where(k => options.GetValueOrDefault(k) != null))
+            foreach (var key in new[] { "root", "only", "frontend", "framework" }.Where(k => options.GetValueOrDefault(k) != null))
                 passthrough.AddRange(["--" + key, options[key]!]);
 
             var result = Ok;
@@ -237,13 +329,18 @@ namespace OzFw.ScribanCodeGen.Cli
             var pack = PackCatalog.Load("modular-host");
             var view = TopologyView.From(loaded);
             var root = Path.GetFullPath(options.GetValueOrDefault("root") ?? Directory.GetCurrentDirectory());
+            if (FrameworkMode(options, root, error) is not { } framework)
+                return UsageError;
             output.WriteLine();
             output.WriteLine($"Host'lar: {string.Join(", ", view.Hosts.Select(h => $"{h.ProjectName} (http://localhost:{h.Port})"))}");
-            var hosts = ApplyFiles(CSharpLayerGenerator.GenerateHosts(pack, view), GenerationManifest.Key(view.NamespaceRoot, "#hosts"), root,
+            var hostFiles = CSharpLayerGenerator.GenerateHosts(pack, view, framework);
+            var hosts = ApplyFiles(hostFiles, GenerationManifest.Key(view.NamespaceRoot, "#hosts"), root,
                 CSharpLayerGenerator.SolutionTarget(pack, view),
                 new ApplyOptions(options.ContainsKey("dry-run") || options.ContainsKey("check"), options.ContainsKey("check"), options.ContainsKey("force"), only != null,
                     options.ContainsKey("no-sln")),
                 output, error);
+            if (framework == FrameworkReference.Package && !options.ContainsKey("check"))
+                ReportMissingPackageVersions(root, hostFiles, output);
             if (view.Hosts.Count > 1)
                 output.WriteLine("Not: ön yüzün geliştirme proxy'si tek backend'e gider (vite.config.ts, OZFW_API); birden çok host için gateway Aşama 5b'de.");
             return hosts == Drift ? Drift : result;
@@ -402,7 +499,7 @@ namespace OzFw.ScribanCodeGen.Cli
         }
 
         private static readonly string[] GenerateFlags = ["dry-run", "check", "help", "force", "no-sln"];
-        private static readonly string[] GenerateValued = ["model", "topology", "root", "only", "module", "schema", "namespace", "export-model", "api-port", "pack", "frontend"];
+        private static readonly string[] GenerateValued = ["model", "topology", "root", "only", "module", "schema", "namespace", "export-model", "api-port", "pack", "frontend", "framework"];
 
         internal static Dictionary<string, string?> ParseArgs(string[] args, IReadOnlyCollection<string> flags, IReadOnlyCollection<string> valued)
         {
