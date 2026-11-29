@@ -330,6 +330,52 @@ namespace OzFw.ScribanCodeGen.Code
         /// <summary>Liste ucunun DTO'su: satırlı belgede satırsız özet, diğerlerinde tam DTO.</summary>
         public string ListDto => HasLines ? Name + "ListeDto" : Name + "Dto";
 
+        // --- Liste filtresi (Aşama 4b): ?ara=...&birimId=...&aktif=true&tarihBaslangic=... ---
+
+        /// <summary>Filtre kaydı: <c>BirimFiltresi</c> (sorgu dizesinden bağlanır).</summary>
+        public string FilterRecord => Name + "Filtresi";
+        /// <summary>Metin araması yapılan alanlar (string; numaralı belgede Numara da).</summary>
+        public List<FieldView> SearchFields => Fields.Where(f => f.IsString).ToList();
+        public bool HasSearch => SearchFields.Count > 0 || HasNumbering;
+        public List<FieldView> RefFilterFields => Fields.Where(f => f.RefEntity != null).ToList();
+        public List<FieldView> BoolFilterFields => Fields.Where(f => f.Type == TypeMap.Bool).ToList();
+        public List<FieldView> DateFilterFields => Fields.Where(f => f.Type is TypeMap.DateOnly or TypeMap.DateTime).ToList();
+        /// <summary>"string? Ara = null, Guid? BirimId = null, bool? Aktif = null, DateOnly? TarihBaslangic = null, ..."</summary>
+        public string FilterRecordParams => string.Join(", ", new[] { "string? Ara = null" }
+            .Concat(RefFilterFields.Select(f => $"Guid? {f.Name} = null"))
+            .Concat(BoolFilterFields.Select(f => $"bool? {f.Name} = null"))
+            .Concat(DateFilterFields.SelectMany(f => new[] { $"{f.Type}? {f.Name}Baslangic = null", $"{f.Type}? {f.Name}Bitis = null" }))
+            .Concat(HasStates ? [$"{StateEnum}? Durum = null"] : []));
+        /// <summary>TS filtre tipinin satırları: "ara?: string | null;" ...</summary>
+        public List<string> FilterTypeLinesTs => new[] { "ara?: string | null;" }
+            .Concat(RefFilterFields.Select(f => $"{f.TsName}?: string | null;"))
+            .Concat(BoolFilterFields.Select(f => $"{f.TsName}?: boolean | null;"))
+            .Concat(DateFilterFields.SelectMany(f => new[] { $"{f.TsName}Baslangic?: string | null;", $"{f.TsName}Bitis?: string | null;" }))
+            .Concat(HasStates ? [$"durum?: {StateEnum} | null;"] : [])
+            .ToList();
+        /// <summary>Ön yüz filtre alanları (AlanTanimi nesneleri).</summary>
+        public List<string> FilterAlanlarTs => RefFilterFields.Select(f => f.AlanTsFiltre)
+            .Concat(BoolFilterFields.Select(f => $"{{ ad: \"{f.TsName}\", etiket: {f.LabelTs}, tip: \"secim\", secimler: evetHayirSecimleri }}"))
+            .Concat(DateFilterFields.SelectMany(f => new[]
+            {
+                $"{{ ad: \"{f.TsName}Baslangic\", etiket: {Ts.Str(f.Label + " (başlangıç)")}, tip: \"tarih\" }}",
+                $"{{ ad: \"{f.TsName}Bitis\", etiket: {Ts.Str(f.Label + " (bitiş)")}, tip: \"tarih\" }}",
+            }))
+            .Concat(HasStates
+                ? [$"{{ ad: \"durum\", etiket: {DurumLabelTs}, tip: \"secim\", secimler: [{string.Join(", ", States.Select(s => $"{{ label: {Ts.Str(StateLabels.GetValueOrDefault(s) ?? Naming.Humanize(s))}, value: \"{s}\" }}"))}] }}"]
+                : [])
+            .ToList();
+        public bool HasBoolFilters => BoolFilterFields.Count > 0;
+
+        /// <summary>Arama koşulu (ara: küçük harfli arama metni).</summary>
+        /// <remarks>Küçük ve büyük harfe çevirerek iki kez bakılır: Türkçe kültürde "VIDA".ToLower() "vıda" olur, büyük harf eşleşmesi yakalar.</remarks>
+        public string SearchPredicate => string.Join(" || ", SearchFields
+            .Select(f => (Field: f.Name, f.Nullable))
+            .Concat(HasNumbering ? [(Field: "Numara", Nullable: false)] : [])
+            .Select(s => s.Nullable
+                ? $"(x.{s.Field} != null && (x.{s.Field}.ToLower().Contains(ara) || x.{s.Field}.ToUpper().Contains(araBuyuk)))"
+                : $"x.{s.Field}.ToLower().Contains(ara) || x.{s.Field}.ToUpper().Contains(araBuyuk)"));
+
         // --- react-prime (ön yüz) ---
 
         public string? ReadPermissionCode { get; init; }

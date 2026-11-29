@@ -12,6 +12,9 @@ namespace USBS.Modules.Stok.Application
     /// <summary>StokHareket ekleme isteği.</summary>
     public sealed record StokHareketKaydet(DateOnly Tarih, Guid StokKartiId, Guid DepoId, decimal Miktar, Guid? KaynakBelgeId, string? Aciklama);
 
+    /// <summary>StokHareket liste filtresi (sorgu dizesi): Ara metin alanlarında arar; diğerleri eşitlik ya da aralık.</summary>
+    public sealed record StokHareketFiltresi(string? Ara = null, Guid? StokKartiId = null, Guid? DepoId = null, DateOnly? TarihBaslangic = null, DateOnly? TarihBitis = null);
+
     /// <summary>StokBakiye (projeksiyon) okuma modeli.</summary>
     public sealed record StokBakiyeDto(Guid Id, Guid StokKartiId, Guid DepoId, decimal Miktar);
 }

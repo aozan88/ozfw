@@ -3,14 +3,19 @@
 //     Özelleştirme: src/routes altındaki sayfa dosyası (bir kez oluşturulur, size aittir) bu bileşeni sarar.
 // </auto-generated>
 // Depolar (tanim) sayfası. Özelleştirme: src/routes/organizasyon/depolar.tsx
-import type { AlanTanimi } from "@/ozfw/alanlar.gen";
+import { evetHayirSecimleri, type AlanTanimi } from "@/ozfw/alanlar.gen";
 import { TanimSayfasi, type SayfaOzellikleri } from "@/ozfw/sayfalar.gen";
-import { depolar, depoGovdesi, type DepoDto } from "./api.gen";
+import { depolar, depoGovdesi, type DepoDto, type DepoFiltresi } from "./api.gen";
 
 export const depoAlanlari: AlanTanimi<DepoDto>[] = [
   { ad: "kod", etiket: "Kod", tip: "metin", zorunlu: true, azami: 20, siralama: "kod" },
   { ad: "ad", etiket: "Ad", tip: "metin", zorunlu: true, azami: 100, siralama: "ad" },
   { ad: "aktif", etiket: "Aktif", tip: "onay", siralama: "aktif" },
+];
+
+/** Liste filtreleri (arama kutusunun yanında). */
+export const depoFiltreleri: AlanTanimi<DepoFiltresi>[] = [
+  { ad: "aktif", etiket: "Aktif", tip: "secim", secimler: evetHayirSecimleri },
 ];
 
 export function DepoSayfasi(props: SayfaOzellikleri) {
@@ -22,6 +27,8 @@ export function DepoSayfasi(props: SayfaOzellikleri) {
       alanlar={depoAlanlari}
       kolonlar={["kod", "ad", "aktif"]}
       govde={depoGovdesi}
+      arama
+      filtreler={depoFiltreleri}
       okumaIzni={"organizasyon.okuma"}
       yazmaIzni={"organizasyon.yazma"}
       {...props}

@@ -114,3 +114,22 @@ body {
 .ozfw-tiklanabilir tbody tr {
   cursor: pointer;
 }
+
+.ozfw-giris {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.ozfw-giris form {
+  width: min(24rem, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ozfw-giris h1 {
+  font-size: 1.4rem;
+  margin: 0 0 0.5rem;
+}

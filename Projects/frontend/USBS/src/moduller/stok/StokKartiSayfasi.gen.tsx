@@ -5,7 +5,7 @@
 // Stok kartları (tanim) sayfası. Özelleştirme: src/routes/stok/stok-kartiler.tsx
 import type { AlanTanimi } from "@/ozfw/alanlar.gen";
 import { TanimSayfasi, type SayfaOzellikleri } from "@/ozfw/sayfalar.gen";
-import { stokKartiler, stokKartiGovdesi, type StokKartiDto, birimSecenekleri } from "./api.gen";
+import { stokKartiler, stokKartiGovdesi, type StokKartiDto, type StokKartiFiltresi, birimSecenekleri } from "./api.gen";
 
 export const stokKartiAlanlari: AlanTanimi<StokKartiDto>[] = [
   { ad: "kod", etiket: "Kod", tip: "metin", zorunlu: true, azami: 30, siralama: "kod" },
@@ -13,6 +13,11 @@ export const stokKartiAlanlari: AlanTanimi<StokKartiDto>[] = [
   { ad: "birimId", etiket: "Birim", tip: "referans", zorunlu: true, siralama: "birimid", secenekler: birimSecenekleri },
   { ad: "kdvOrani", etiket: "KDV oranı", tip: "sayi", zorunlu: true, ondalik: 2, siralama: "kdvorani" },
   { ad: "aciklama", etiket: "Açıklama", tip: "uzunMetin", azami: 500, siralama: "aciklama" },
+];
+
+/** Liste filtreleri (arama kutusunun yanında). */
+export const stokKartiFiltreleri: AlanTanimi<StokKartiFiltresi>[] = [
+  { ad: "birimId", etiket: "Birim", tip: "referans", secenekler: birimSecenekleri },
 ];
 
 export function StokKartiSayfasi(props: SayfaOzellikleri) {
@@ -24,6 +29,8 @@ export function StokKartiSayfasi(props: SayfaOzellikleri) {
       alanlar={stokKartiAlanlari}
       kolonlar={["kod", "ad", "birimId", "kdvOrani"]}
       govde={stokKartiGovdesi}
+      arama
+      filtreler={stokKartiFiltreleri}
       okumaIzni={"stok.tanim.okuma"}
       yazmaIzni={"stok.tanim.yazma"}
       {...props}

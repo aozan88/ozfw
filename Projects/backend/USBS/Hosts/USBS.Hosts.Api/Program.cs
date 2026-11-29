@@ -12,6 +12,8 @@ var modules = HostModules.All;
 builder.Services.AddOzFwModularWeb();
 builder.Services.AddOzFwSecurity(builder.Configuration);
 builder.Services.AddOzFwModuleOpenApi(modules);
+// Basit kimlik: Kimlik:Kullanicilar (parola özeti: ozfw parola-ozeti) + POST /api/auth/giris. Kimlik modülü bağlanınca kaldırın.
+builder.Services.AddOzFwConfigurationIdentity(builder.Configuration);
 if (builder.Environment.IsDevelopment())
 {
     // Kimlik modülü bağlanana kadar: herkese tüm izinler + POST /api/dev/token. Üretimde açılmaz.
@@ -29,6 +31,7 @@ app.UseAuthorization();
 app.MapOzFwModules();
 app.MapOpenApi();
 app.MapHealthChecks("/health");
+app.MapOzFwLogin();
 if (app.Environment.IsDevelopment())
 {
     app.MapScalarApiReference();   // /scalar: modül başına OpenAPI dokümanları

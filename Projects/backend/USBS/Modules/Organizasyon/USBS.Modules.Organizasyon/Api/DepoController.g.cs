@@ -22,8 +22,8 @@ namespace USBS.Modules.Organizasyon.Api
     {
         [HttpGet]
         [HasPermission(OrganizasyonPermissions.Okuma)]
-        public async Task<ActionResult<ApiResponse<PagedResult<DepoDto>>>> Listele([FromQuery] PageRequest istek, CancellationToken ct) =>
-            OkResponse(await servis.ListeleAsync(istek, ct));
+        public async Task<ActionResult<ApiResponse<PagedResult<DepoDto>>>> Listele([FromQuery] PageRequest istek, [FromQuery] DepoFiltresi filtre, CancellationToken ct) =>
+            OkResponse(await servis.ListeleAsync(istek, filtre, ct));
 
         [HttpGet("{id:guid}")]
         [HasPermission(OrganizasyonPermissions.Okuma)]

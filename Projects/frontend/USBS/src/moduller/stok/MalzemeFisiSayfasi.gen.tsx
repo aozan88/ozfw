@@ -5,7 +5,7 @@
 // Malzeme fişleri (belge) sayfası. Özelleştirme: src/routes/stok/malzeme-fisleri.tsx
 import type { AlanTanimi } from "@/ozfw/alanlar.gen";
 import { BelgeSayfasi, type SayfaOzellikleri } from "@/ozfw/sayfalar.gen";
-import { malzemeFisiler, malzemeFisiGovdesi, type MalzemeFisiDto, type MalzemeFisiSatiriDto, birimSecenekleri, stokKartiSecenekleri } from "./api.gen";
+import { malzemeFisiler, malzemeFisiGovdesi, type MalzemeFisiDto, type MalzemeFisiFiltresi, type MalzemeFisiSatiriDto, birimSecenekleri, stokKartiSecenekleri } from "./api.gen";
 import { depoSecenekleri } from "@/moduller/organizasyon/api.gen";
 
 export const malzemeFisiAlanlari: AlanTanimi<MalzemeFisiDto>[] = [
@@ -20,6 +20,14 @@ export const malzemeFisiSatiriAlanlari: AlanTanimi<MalzemeFisiSatiriDto>[] = [
   { ad: "birimId", etiket: "Birim", tip: "referans", zorunlu: true, secenekler: birimSecenekleri },
 ];
 
+/** Liste filtreleri (arama kutusunun yanında). */
+export const malzemeFisiFiltreleri: AlanTanimi<MalzemeFisiFiltresi>[] = [
+  { ad: "depoId", etiket: "Depo", tip: "referans", secenekler: depoSecenekleri },
+  { ad: "tarihBaslangic", etiket: "Tarih (başlangıç)", tip: "tarih" },
+  { ad: "tarihBitis", etiket: "Tarih (bitiş)", tip: "tarih" },
+  { ad: "durum", etiket: "Durum", tip: "secim", secimler: [{ label: "Taslak", value: "Taslak" }, { label: "Onaylı", value: "Onayli" }, { label: "İptal", value: "Iptal" }] },
+];
+
 export function MalzemeFisiSayfasi(props: SayfaOzellikleri) {
   return (
     <BelgeSayfasi
@@ -29,6 +37,8 @@ export function MalzemeFisiSayfasi(props: SayfaOzellikleri) {
       alanlar={malzemeFisiAlanlari}
       kolonlar={["tarih", "depoId"]}
       govde={malzemeFisiGovdesi}
+      arama
+      filtreler={malzemeFisiFiltreleri}
       satirAlanlari={malzemeFisiSatiriAlanlari}
       durumlar={["Taslak", "Onayli", "Iptal"]}
       komutlar={[

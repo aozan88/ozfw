@@ -20,6 +20,12 @@ export interface DepoKaydet {
   aktif: boolean;
 }
 
+/** Liste filtresi (sorgu dizesi; backend'de DepoFiltresi). */
+export type DepoFiltresi = {
+  ara?: string | null;
+  aktif?: boolean | null;
+};
+
 export const depolar = kaynak<DepoDto, DepoDto, DepoKaydet>("/api/organizasyon/depolar");
 
 /** Lookup (ref alanları için): ad gösterilir. */

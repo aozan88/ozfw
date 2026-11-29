@@ -18,6 +18,9 @@ namespace {{ v.ns }}.Application
 
     /// <summary>{{ e.Name }} {{ if e.IsMutable }}oluşturma/güncelleme{{ else }}ekleme{{ end }} isteği.</summary>
     public sealed record {{ e.Name }}Kaydet({{ e.RequestParams }}{{ if e.HasLines }}, IReadOnlyList<{{ e.Lines.Name }}Kaydet> Satirlar{{ end }});
+
+    /// <summary>{{ e.Name }} liste filtresi (sorgu dizesi): Ara metin alanlarında arar; diğerleri eşitlik ya da aralık.</summary>
+    public sealed record {{ e.FilterRecord }}({{ e.FilterRecordParams }});
 {{~ for p in e.Projections ~}}
 
     /// <summary>{{ p.Name }} (projeksiyon) okuma modeli.</summary>

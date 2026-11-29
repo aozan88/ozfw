@@ -4,13 +4,14 @@
 // </auto-generated>
 // Kind'a göre sayfa bileşenleri: tanım (CRUD), belge (başlık + satır, durum, komutlar), defter (ekleme + ters kayıt),
 // projeksiyon (filtreli salt okunur liste). Üretilen sayfalar bunları modelden gelen alan tanımlarıyla çağırır.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "primereact/button";
 import { Column } from "primereact/column";
 import { DataTable, type DataTableRowClickEvent } from "primereact/datatable";
 import { Dialog } from "primereact/dialog";
+import { InputText } from "primereact/inputtext";
 import { Tag } from "primereact/tag";
-import { ApiHatasi, type Kaynak, type Projeksiyon } from "./api.gen";
+import { ApiHatasi, type Kaynak, type ListeFiltresi, type Projeksiyon, type Sayfa as SayfaVerisi, type SayfaIstegi } from "./api.gen";
 import { AlanGirdisi, eksikZorunlular, Form, Hucre, type AlanTanimi } from "./alanlar.gen";
 import { etiket } from "./bicim.gen";
 import { bildir } from "./bildirim.gen";
@@ -106,9 +107,61 @@ function zorunluDenetimi<T>(alanlar: readonly AlanTanimi<T>[], kayit: Partial<T>
 
 const yenileDugmesi = (yenile: () => void) => <Button icon="pi pi-refresh" text rounded aria-label="Yenile" onClick={yenile} />;
 
+// --- Liste filtresi: arama kutusu + alan filtreleri (sunucuda <Varlık>Filtresi) ---
+
+/** Listeli sayfaların ortak filtre ayarları (modelden üretilir). */
+export interface ListeOzellikleri {
+  /** Metin araması (?ara=...) gösterilsin mi. */
+  arama?: boolean;
+  /** Alan filtreleri: referans (lookup), evet/hayır, tarih aralığı, durum. */
+  filtreler?: readonly AlanTanimi<ListeFiltresi>[];
+}
+
+function AramaKutusu({ deger, degisti }: { deger: string; degisti: (v: string) => void }) {
+  const [metin, setMetin] = useState(deger);
+  // Yazmayı bitirince (300 ms) arar
+  useEffect(() => {
+    const zamanlayici = setTimeout(() => metin !== deger && degisti(metin), 300);
+    return () => clearTimeout(zamanlayici);
+  }, [metin, deger, degisti]);
+  return <InputText value={metin} onChange={(e) => setMetin(e.target.value)} placeholder="Ara" className="w-full" />;
+}
+
+/** Filtre durumu + filtreye bağlı sayfalı liste; filtre değişince liste ilk sayfaya döner. */
+function useFiltreliListe<TListe>(
+  kaynak: { yol: string; listele: (s: SayfaIstegi, f?: ListeFiltresi) => Promise<SayfaVerisi<TListe>> },
+  arama?: boolean,
+  filtreler?: readonly AlanTanimi<ListeFiltresi>[],
+) {
+  const [filtre, setFiltre] = useState<ListeFiltresi>({});
+  const liste = useSayfali([kaynak.yol, filtre], (s) => kaynak.listele(s, filtre));
+  const degistir = (yeni: ListeFiltresi) => {
+    setFiltre(yeni);
+    liste.basaDon();
+  };
+  const filtreSatiri =
+    arama || filtreler?.length ? (
+      <div className="ozfw-filtreler">
+        {arama && (
+          <label className="ozfw-alan">
+            <span>Ara</span>
+            <AramaKutusu deger={(filtre.ara as string | undefined) ?? ""} degisti={(ara) => degistir({ ...filtre, ara: ara || undefined })} />
+          </label>
+        )}
+        {filtreler?.map((a) => (
+          <label key={a.ad} className="ozfw-alan">
+            <span>{a.etiket}</span>
+            <AlanGirdisi alan={a} kayit={filtre} degisti={(ad, v) => degistir({ ...filtre, [ad]: (v as ListeFiltresi[string]) ?? undefined })} />
+          </label>
+        ))}
+      </div>
+    ) : null;
+  return { liste, filtreSatiri };
+}
+
 // --- Tanım: liste + form (oluştur, güncelle, sil) ---
 
-export interface TanimSayfasiOzellikleri<T extends { id: string }, K> extends SayfaOzellikleri {
+export interface TanimSayfasiOzellikleri<T extends { id: string }, K> extends SayfaOzellikleri, ListeOzellikleri {
   baslik: string;
   oge: string;
   kaynak: Kaynak<T, T, K>;
@@ -122,7 +175,7 @@ export interface TanimSayfasiOzellikleri<T extends { id: string }, K> extends Sa
 export function TanimSayfasi<T extends { id: string }, K>(p: TanimSayfasiOzellikleri<T, K>) {
   const okuyabilir = useIzin(p.okumaIzni);
   const yazabilir = useIzin(p.yazmaIzni);
-  const liste = useSayfali([p.kaynak.yol], p.kaynak.listele);
+  const { liste, filtreSatiri } = useFiltreliListe(p.kaynak, p.arama, p.filtreler);
   const [kayit, setKayit] = useState<Partial<T> | null>(null);
   const [hatalar, setHatalar] = useState<Record<string, string[]>>({});
   const onek = modulOneki(p.kaynak.yol);
@@ -152,6 +205,7 @@ export function TanimSayfasi<T extends { id: string }, K>(p: TanimSayfasiOzellik
         </>
       }
     >
+      {filtreSatiri}
       <DataTable {...liste.tablo} dataKey="id" size="small" stripedRows className="ozfw-tiklanabilir" onRowClick={(e: DataTableRowClickEvent) => setKayit(e.data as T)}>
         {secili(p.alanlar, p.kolonlar).map(kolon)}
       </DataTable>
@@ -199,7 +253,7 @@ export interface Komut {
   izin?: string | null;
 }
 
-export interface BelgeSayfasiOzellikleri<TListe extends { id: string }, TDetay extends TListe, TSatir, K> extends SayfaOzellikleri {
+export interface BelgeSayfasiOzellikleri<TListe extends { id: string }, TDetay extends TListe, TSatir, K> extends SayfaOzellikleri, ListeOzellikleri {
   baslik: string;
   oge: string;
   kaynak: Kaynak<TListe, TDetay, K>;
@@ -274,7 +328,7 @@ export function SatirTablosu<TSatir>({
 export function BelgeSayfasi<TListe extends { id: string }, TDetay extends TListe, TSatir, K>(p: BelgeSayfasiOzellikleri<TListe, TDetay, TSatir, K>) {
   const okuyabilir = useIzin(p.okumaIzni);
   const yazabilir = useIzin(p.yazmaIzni);
-  const liste = useSayfali([p.kaynak.yol], p.kaynak.listele);
+  const { liste, filtreSatiri } = useFiltreliListe(p.kaynak, p.arama, p.filtreler);
   const [kayit, setKayit] = useState<Kayit | null>(null);
   const [hatalar, setHatalar] = useState<Record<string, string[]>>({});
   const onek = modulOneki(p.kaynak.yol);
@@ -344,6 +398,7 @@ export function BelgeSayfasi<TListe extends { id: string }, TDetay extends TList
         </>
       }
     >
+      {filtreSatiri}
       <DataTable {...liste.tablo} dataKey="id" size="small" stripedRows className="ozfw-tiklanabilir" onRowClick={(e: DataTableRowClickEvent) => void ac((e.data as TListe).id)}>
         {listeKolonlari}
       </DataTable>
@@ -391,7 +446,7 @@ export function BelgeSayfasi<TListe extends { id: string }, TDetay extends TList
 
 // --- Defter: yalnızca ekleme; düzeltme ters kayıtla ---
 
-export interface DefterSayfasiOzellikleri<T extends { id: string; tersKaydiId: string | null }, K> extends SayfaOzellikleri {
+export interface DefterSayfasiOzellikleri<T extends { id: string; tersKaydiId: string | null }, K> extends SayfaOzellikleri, ListeOzellikleri {
   baslik: string;
   oge: string;
   kaynak: Kaynak<T, T, K>;
@@ -405,7 +460,7 @@ export interface DefterSayfasiOzellikleri<T extends { id: string; tersKaydiId: s
 export function DefterSayfasi<T extends { id: string; tersKaydiId: string | null }, K>(p: DefterSayfasiOzellikleri<T, K>) {
   const okuyabilir = useIzin(p.okumaIzni);
   const yazabilir = useIzin(p.yazmaIzni);
-  const liste = useSayfali([p.kaynak.yol], p.kaynak.listele);
+  const { liste, filtreSatiri } = useFiltreliListe(p.kaynak, p.arama, p.filtreler);
   const [kayit, setKayit] = useState<Partial<T> | null>(null);
   const [hatalar, setHatalar] = useState<Record<string, string[]>>({});
   const onek = modulOneki(p.kaynak.yol);
@@ -435,6 +490,7 @@ export function DefterSayfasi<T extends { id: string; tersKaydiId: string | null
         </>
       }
     >
+      {filtreSatiri}
       <DataTable {...liste.tablo} dataKey="id" size="small" stripedRows className="ozfw-tiklanabilir" onRowClick={(e: DataTableRowClickEvent) => setKayit(e.data as T)}>
         {secili(p.alanlar, p.kolonlar).map(kolon)}
         <Column header="" body={(x: T) => (x.tersKaydiId ? <Tag value="Ters çevrildi" severity="warning" /> : null)} />

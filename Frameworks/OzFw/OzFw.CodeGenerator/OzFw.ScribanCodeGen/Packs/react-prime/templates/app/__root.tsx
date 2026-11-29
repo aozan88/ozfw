@@ -1,10 +1,23 @@
-// Uygulama düzeni: modül menüsü + içerik. Bu dosya bir kez üretildi ve size aittir.
-import { createRootRoute, Link, Outlet, type LinkProps } from "@tanstack/react-router";
+// Uygulama düzeni: modül menüsü + içerik; oturum yoksa (geliştirme dışında) giriş sayfasına yönlendirir.
+// Bu dosya bir kez üretildi ve size aittir.
+import { createRootRoute, Link, Navigate, Outlet, useNavigate, useRouterState, type LinkProps } from "@tanstack/react-router";
+import { Button } from "primereact/button";
 import { Bildirimler } from "@/ozfw/bildirim.gen";
 import { menuler } from "@/ozfw/menu.gen";
-import { izinVar } from "@/ozfw/oturum.gen";
+import { cikisYap, izinVar, oturumAcik } from "@/ozfw/oturum.gen";
 
 function Duzen() {
+  const yol = useRouterState({ select: (s) => s.location.pathname });
+  const navigate = useNavigate();
+  if (yol === "/giris")
+    return (
+      <>
+        <Outlet />
+        <Bildirimler />
+      </>
+    );
+  if (!oturumAcik() && !import.meta.env.DEV) return <Navigate to="/giris" />;
+
   return (
     <div className="ozfw-duzen">
       <nav className="ozfw-menu">
@@ -25,6 +38,18 @@ function Duzen() {
             </div>
           );
         })}
+        {oturumAcik() && (
+          <Button
+            label="Çıkış"
+            icon="pi pi-sign-out"
+            text
+            className="mt-4"
+            onClick={() => {
+              cikisYap();
+              void navigate({ to: "/giris" });
+            }}
+          />
+        )}
       </nav>
       <main className="ozfw-icerik">
         <Outlet />

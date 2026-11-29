@@ -22,8 +22,8 @@ namespace USBS.Modules.Stok.Api
     {
         [HttpGet]
         [HasPermission(StokPermissions.FisOkuma)]
-        public async Task<ActionResult<ApiResponse<PagedResult<MalzemeFisiListeDto>>>> Listele([FromQuery] PageRequest istek, CancellationToken ct) =>
-            OkResponse(await servis.ListeleAsync(istek, ct));
+        public async Task<ActionResult<ApiResponse<PagedResult<MalzemeFisiListeDto>>>> Listele([FromQuery] PageRequest istek, [FromQuery] MalzemeFisiFiltresi filtre, CancellationToken ct) =>
+            OkResponse(await servis.ListeleAsync(istek, filtre, ct));
 
         [HttpGet("{id:guid}")]
         [HasPermission(StokPermissions.FisOkuma)]

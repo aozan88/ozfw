@@ -30,6 +30,7 @@ outputs:
   - { template: app/test-kurulum.ts, raw: true, path: "{{ v.src }}/test-kurulum.ts", scaffold: true }
   - { template: app/__root.tsx, raw: true, path: "{{ v.src }}/routes/__root.tsx", scaffold: true }
   - { template: app/index.tsx, raw: true, path: "{{ v.src }}/routes/index.tsx", scaffold: true }
+  - { template: app/giris.tsx, raw: true, path: "{{ v.src }}/routes/giris.tsx", scaffold: true }
 
   # Ortak çalışma zamanı (her üretimde yenilenir; tüm modüller aynı içeriği üretir)
   - { template: runtime/api.ts, raw: true, path: "{{ v.src }}/ozfw/api.gen.ts" }
@@ -39,6 +40,7 @@ outputs:
   - { template: runtime/bildirim.tsx, raw: true, path: "{{ v.src }}/ozfw/bildirim.gen.tsx" }
   - { template: runtime/alanlar.tsx, raw: true, path: "{{ v.src }}/ozfw/alanlar.gen.tsx" }
   - { template: runtime/sayfalar.tsx, raw: true, path: "{{ v.src }}/ozfw/sayfalar.gen.tsx" }
+  - { template: runtime/giris.tsx, raw: true, path: "{{ v.src }}/ozfw/giris.gen.tsx" }
   - { template: runtime/menu.ts, raw: true, path: "{{ v.src }}/ozfw/menu.gen.ts" }
   - { template: runtime/yerel.ts, raw: true, path: "{{ v.src }}/ozfw/yerel.gen.ts" }
   - { template: runtime/test.tsx, raw: true, path: "{{ v.src }}/ozfw/test.gen.tsx" }

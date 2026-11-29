@@ -5,7 +5,7 @@ import { ayarlar } from "@/ayarlar";
 import { ApiHatasi, istek, kaynak, sorguDizesi } from "./api.gen";
 import { eksikZorunlular, type AlanTanimi } from "./alanlar.gen";
 import { etiket, sayi, tarih } from "./bicim.gen";
-import { izinVar } from "./oturum.gen";
+import { cikisYap, girisYap, izinVar } from "./oturum.gen";
 import { BelgeSayfasi, TanimSayfasi } from "./sayfalar.gen";
 import { modulOneki } from "./sorgu.gen";
 import { sahteApi, sayfayiCiz } from "./test.gen";
@@ -151,5 +151,43 @@ describe("BelgeSayfasi", () => {
     expect(screen.queryByRole("button", { name: "Onayla" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Satır ekle" })).toBeNull();
+  });
+});
+
+describe("liste filtresi ve giriş", () => {
+  it("arama kutusu yazmayı bitirince ?ara= ile ister", async () => {
+    const istekler = sahteApi();
+    sayfayiCiz(
+      <TanimSayfasi
+        baslik="Birimler"
+        oge="Birim"
+        kaynak={kaynak<Birim, Birim, { kod: string; aktif: boolean }>("/api/stok/birimler")}
+        alanlar={birimAlanlari}
+        kolonlar={["kod"]}
+        govde={(k) => ({ kod: k.kod as string, aktif: k.aktif ?? false })}
+        arama
+        filtreler={[{ ad: "aktif", etiket: "Aktif", tip: "secim", secimler: [{ label: "Evet", value: true }] }]}
+      />,
+    );
+    fireEvent.change(await screen.findByPlaceholderText("Ara"), { target: { value: "KG" } });
+    await waitFor(() => expect(istekler.some((i) => i.url.includes("ara=KG") && i.url.includes("page=1"))).toBe(true));
+  });
+
+  it("girişte token ve izinleri saklar, hatalı girişte mesaj verir, çıkışta siler", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_: string, s?: RequestInit) =>
+        JSON.parse(String(s?.body)).parola === "dogru"
+          ? new Response(JSON.stringify({ success: true, data: { accessToken: "tkn", izinler: ["stok.tanim.okuma"] } }), { status: 200 })
+          : new Response(JSON.stringify({ success: false, data: null, message: "Kullanıcı adı ya da parola hatalı." }), { status: 401 }),
+      ),
+    );
+    await expect(girisYap("ayse", "yanlis")).rejects.toThrow("hatalı");
+    await girisYap("ayse", "dogru");
+    expect(ayarlar.token()).toBe("tkn");
+    expect(ayarlar.izinler()).toEqual(["stok.tanim.okuma"]);
+    expect(izinVar("stok.tanim.yazma")).toBe(false);
+    cikisYap();
+    expect(ayarlar.token()).toBeNull();
   });
 });

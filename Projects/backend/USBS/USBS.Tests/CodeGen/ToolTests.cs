@@ -50,6 +50,17 @@ public class ToolTests
     }
 
     [Fact]
+    public void Parola_ozeti_aspnet_core_identity_ile_dogrulanir()
+    {
+        var (code, output, _) = Ozfw("parola-ozeti", "Gizli.123");
+        Assert.Equal(CodeGenCli.Ok, code);
+        var hasher = new Microsoft.AspNetCore.Identity.PasswordHasher<object>();
+        Assert.Equal(Microsoft.AspNetCore.Identity.PasswordVerificationResult.Success, hasher.VerifyHashedPassword(new object(), output.Trim(), "Gizli.123"));
+        Assert.Equal(Microsoft.AspNetCore.Identity.PasswordVerificationResult.Failed, hasher.VerifyHashedPassword(new object(), output.Trim(), "yanlis"));
+        Assert.Equal(CodeGenCli.UsageError, Ozfw("parola-ozeti").Code);
+    }
+
+    [Fact]
     public void Arac_derlendigi_cozumun_paket_surumlerini_tasir()
     {
         foreach (var package in InitCli.RequiredPackages)
