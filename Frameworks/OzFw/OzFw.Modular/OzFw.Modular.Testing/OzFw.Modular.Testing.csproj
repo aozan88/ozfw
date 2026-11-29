@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Modül sınırı kuralları: üretilen mimari test projesi bunları çağırır (test çatısından bağımsız). -->
+  <PropertyGroup>
+    <RootNamespace>OzFw.Modular.Testing</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NetArchTest.Rules" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OzFw.Modular\OzFw.Modular.csproj" />
+  </ItemGroup>
+
+</Project>

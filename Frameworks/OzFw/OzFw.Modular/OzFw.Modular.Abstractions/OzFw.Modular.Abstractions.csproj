@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Modüllerin Contracts projelerinin bağlanabileceği tek OzFW paketi: bağımlılık yok. -->
+  <PropertyGroup>
+    <RootNamespace>OzFw.Modular</RootNamespace>
+  </PropertyGroup>
+
+</Project>
