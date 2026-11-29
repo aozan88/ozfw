@@ -15,9 +15,15 @@ public sealed class ModuleRegistry
     private readonly Dictionary<Assembly, IOzFwModule> _byAssembly;
     private readonly Dictionary<string, ModuleInfo> _byName;
 
-    public ModuleRegistry(IReadOnlyList<IOzFwModule> modules)
+    /// <param name="modules">Bu host'ta çalışan modüller.</param>
+    /// <param name="remoteModules">
+    /// Başka host'ta çalışan, bu host'taki modüllerin bağımlı olduğu modüller (mikroservis topolojisi). Bağımlılık
+    /// denetiminde var sayılır; onlara Contracts HTTP istemcisiyle ulaşılır.
+    /// </param>
+    public ModuleRegistry(IReadOnlyList<IOzFwModule> modules, IReadOnlyCollection<string>? remoteModules = null)
     {
-        var problems = Validate(modules);
+        RemoteModules = remoteModules?.ToList() ?? [];
+        var problems = Validate(modules, RemoteModules);
         if (problems.Count > 0)
         {
             throw new ModuleTopologyException(problems);
@@ -38,6 +44,9 @@ public sealed class ModuleRegistry
 
     public IReadOnlyList<ModuleInfo> Modules { get; }
 
+    /// <summary>Başka host'ta çalışan bağımlılıklar.</summary>
+    public IReadOnlyList<string> RemoteModules { get; }
+
     public IOzFwModule? FindByAssembly(Assembly assembly) => _byAssembly.GetValueOrDefault(assembly);
 
     public string? FindModuleName(Assembly assembly) => FindByAssembly(assembly)?.Name;
@@ -45,7 +54,7 @@ public sealed class ModuleRegistry
     public ModuleInfo? Find(string name) => _byName.GetValueOrDefault(name);
 
     /// <summary>Topoloji hatalarını döner; boşsa liste geçerlidir.</summary>
-    public static IReadOnlyList<string> Validate(IReadOnlyList<IOzFwModule> modules)
+    public static IReadOnlyList<string> Validate(IReadOnlyList<IOzFwModule> modules, IReadOnlyCollection<string>? remoteModules = null)
     {
         var problems = new List<string>();
 
@@ -66,6 +75,14 @@ public sealed class ModuleRegistry
         }
 
         var names = modules.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var remote in remoteModules ?? [])
+        {
+            if (!names.Add(remote))
+            {
+                problems.Add($"'{remote}' modülü hem bu host'ta hem uzak olarak listelenmiş.");
+            }
+        }
+
         foreach (var module in modules)
         {
             foreach (var dependency in module.DependsOn.Where(d => !names.Contains(d)))
@@ -96,7 +113,7 @@ public sealed class ModuleRegistry
                 return;
             }
 
-            foreach (var dependency in module.DependsOn)
+            foreach (var dependency in module.DependsOn.Where(byName.ContainsKey))
             {
                 Visit(byName[dependency]);
             }
@@ -132,7 +149,7 @@ public sealed class ModuleRegistry
             }
 
             path.Add(module.Name);
-            foreach (var dependency in module.DependsOn)
+            foreach (var dependency in module.DependsOn.Where(byName.ContainsKey))
             {
                 if (Visit(byName[dependency]) is { } cycle)
                 {

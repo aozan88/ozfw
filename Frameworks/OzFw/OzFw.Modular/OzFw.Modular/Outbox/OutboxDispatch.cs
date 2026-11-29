@@ -102,6 +102,10 @@ public static class OutboxExtensions
         where THandler : class, IIntegrationEventHandler<TEvent>
     {
         services.AddScoped<IIntegrationEventHandler<TEvent>, THandler>();
+        services.AddSingleton(new IntegrationEventSubscription(typeof(TEvent)));
         return services;
     }
 }
+
+/// <summary>Bu süreçte işleyicisi olan olay tipi (broker tüketicisi kuyruk bağlarını buradan kurar).</summary>
+public sealed record IntegrationEventSubscription(Type EventType);

@@ -35,7 +35,7 @@ namespace OzFw.ScribanCodeGen.Code
             var versions = Metadata
                 .Where(m => m.Key.StartsWith("PackageVersion:", StringComparison.Ordinal) && m.Value != null)
                 .ToDictionary(m => m.Key["PackageVersion:".Length..], m => m.Value!, StringComparer.OrdinalIgnoreCase);
-            foreach (var package in new[] { "OzFw.Modular", "OzFw.Modular.Abstractions", "OzFw.Modular.Testing" })
+            foreach (var package in new[] { "OzFw.Modular", "OzFw.Modular.Abstractions", "OzFw.Modular.Testing", "OzFw.Modular.RabbitMq" })
                 versions[package] = Version;
             return versions;
         }

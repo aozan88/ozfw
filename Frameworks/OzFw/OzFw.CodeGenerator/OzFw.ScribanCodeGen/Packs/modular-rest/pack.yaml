@@ -37,6 +37,7 @@ outputs:
   - { template: contracts, path: "{{ v.contracts }}/{{ m.Name }}Contracts.g.cs", when: "m.HasContracts" }
   - { template: architecture_tests, path: "{{ v.tests }}/{{ m.Name }}ArchitectureTests.g.cs" }
   - { template: reference_validator, path: "{{ v.project }}/Infrastructure/{{ m.Name }}ReferenceValidator.g.cs" }
+  - { template: service_api, path: "{{ v.project }}/Api/{{ m.Name }}ServisController.g.cs" }
   - { template: dependencies_props, path: "{{ v.project }}/Dependencies.g.props" }
   - { template: queries_contract, path: "{{ v.contracts }}/{{ m.QueriesInterface }}.g.cs", when: "m.HasQueries" }
   - { template: queries, path: "{{ v.project }}/Application/{{ m.QueriesClass }}.g.cs", when: "m.HasQueries" }

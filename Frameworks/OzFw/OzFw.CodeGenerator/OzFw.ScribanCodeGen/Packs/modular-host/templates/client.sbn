@@ -1,0 +1,72 @@
+using System.Globalization;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using OzFw.Modular.Modules;
+using OzFw.Modular.Security;
+using OzFw.Modular.Web;
+{{~ if c.Module.HasQueries ~}}
+using {{ c.ContractsNamespace }};
+{{~ end ~}}
+
+namespace {{ c.Namespace }}
+{
+    /// <summary>
+    /// {{ c.Name }} modülü başka bir host'ta çalışırken ona yapılan referansları ({{ c.Module.RoutePrefix }}/_servis/referans) HTTP
+    /// ile doğrular. Aynı süreçteki {{ c.Name }}ReferenceValidator'ın yerini alır; çağıran modülün kodu değişmez.
+    /// </summary>
+    internal sealed class {{ c.Name }}ReferansIstemcisi(HttpClient http) : IExternalReferenceValidator
+    {
+        public bool CanValidate(string module, string entity) =>
+            module == "{{ c.Name }}" && entity is {{ c.EntityNames }};
+
+        public async Task<bool> ExistsAsync(string module, string entity, Guid id, CancellationToken cancellationToken)
+        {
+            var yanit = await http.GetFromJsonAsync<ApiResponse<bool>>(
+                $"{{ c.Module.RoutePrefix }}/_servis/referans/{Uri.EscapeDataString(entity)}/{id}", {{ c.Name }}ClientExtensions.Json, cancellationToken);
+            return yanit is { Success: true, Data: true };
+        }
+    }
+{{~ if c.Module.HasQueries ~}}
+
+    /// <summary>{{ c.Module.QueriesInterface }}'nin HTTP uygulaması ({{ c.Module.RoutePrefix }}/_servis/sorgular).</summary>
+    internal sealed class {{ c.Name }}SorgulariIstemcisi(HttpClient http) : {{ c.Module.QueriesInterface }}
+    {
+{{~ for q in c.Module.Queries ~}}
+        public async Task<{{ q.ReturnType }}> {{ q.Method }}({{ q.FullParamList }})
+        {
+            var yanit = await http.GetFromJsonAsync<ApiResponse<{{ q.ReturnType }}>>(
+                $"{{ c.Module.RoutePrefix }}/_servis/sorgular/{{ q.Route }}{{ q.ClientQueryString }}", {{ c.Name }}ClientExtensions.Json, ct);
+            return yanit is { Success: true } ? yanit.Data! : throw new HttpRequestException($"{{ c.Name }}.{{ q.Name }}: {yanit?.Message}");
+        }
+
+{{~ end ~}}
+        private static string Q(object? value) => Uri.EscapeDataString(Convert.ToString(value, CultureInfo.InvariantCulture) ?? "");
+    }
+{{~ end ~}}
+
+    public static class {{ c.Name }}ClientExtensions
+    {
+        internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
+        /// <summary>
+        /// {{ c.Name }} modülünün Contracts istemcisini kaydeder. Adres <c>Servisler:{{ c.Name }}</c> ayarından okunur (gateway
+        /// değil, doğrudan servis). Kullanıcının token'ı aktarılır; kullanıcı yoksa servis token'ı kullanılır.
+        /// </summary>
+        public static IServiceCollection Add{{ c.Name }}Client(this IServiceCollection services, IConfiguration configuration)
+        {
+            var adres = configuration["Servisler:{{ c.Name }}"]
+                ?? throw new InvalidOperationException("Servisler:{{ c.Name }} ayarı yok: {{ c.Name }} modülünün çalıştığı host'un adresini yazın.");
+            services.AddHttpContextAccessor();
+            services.AddTransient<ServiceAuthenticationHandler>();
+            services.AddHttpClient<{{ c.Name }}ReferansIstemcisi>(h => h.BaseAddress = new Uri(adres)).AddHttpMessageHandler<ServiceAuthenticationHandler>();
+            services.AddTransient<IExternalReferenceValidator>(sp => sp.GetRequiredService<{{ c.Name }}ReferansIstemcisi>());
+{{~ if c.Module.HasQueries ~}}
+            services.AddHttpClient<{{ c.Module.QueriesInterface }}, {{ c.Name }}SorgulariIstemcisi>(h => h.BaseAddress = new Uri(adres)).AddHttpMessageHandler<ServiceAuthenticationHandler>();
+{{~ end ~}}
+            return services;
+        }
+    }
+}

@@ -28,8 +28,8 @@ namespace OzFw.ScribanCodeGen.Cli
         /// <summary>Üretilen projelerin (modül, Contracts, testler, host) kullandığı paketler.</summary>
         public static readonly IReadOnlyList<string> RequiredPackages =
         [
-            "OzFw.Modular.Abstractions", "OzFw.Modular", "OzFw.Modular.Testing",
-            "Microsoft.EntityFrameworkCore.Design", "Scalar.AspNetCore",
+            "OzFw.Modular.Abstractions", "OzFw.Modular", "OzFw.Modular.Testing", "OzFw.Modular.RabbitMq",
+            "Microsoft.EntityFrameworkCore.Design", "Scalar.AspNetCore", "Yarp.ReverseProxy",
             "Microsoft.AspNetCore.TestHost", "Microsoft.EntityFrameworkCore.InMemory", "Microsoft.NET.Test.Sdk", "xunit.v3", "xunit.runner.visualstudio",
         ];
 

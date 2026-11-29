@@ -337,15 +337,19 @@ namespace OzFw.ScribanCodeGen.Cli
             output.WriteLine();
             output.WriteLine($"Host'lar: {string.Join(", ", view.Hosts.Select(h => $"{h.ProjectName} (http://localhost:{h.Port})"))}");
             var hostFiles = CSharpLayerGenerator.GenerateHosts(pack, view, framework);
-            var hosts = ApplyFiles(hostFiles, GenerationManifest.Key(view.NamespaceRoot, "#hosts"), root,
+            // Manifest anahtarı topoloji dosyası başına: aynı modüller için birden çok topoloji (monolit + mikroservis) yan yana durabilir
+            var topologyName = Path.GetFileName(topologyPath);
+            var hostsKey = string.Equals(topologyName, "ozfw.topology.yaml", StringComparison.OrdinalIgnoreCase) ? "#hosts"
+                : "#hosts:" + Path.GetFileNameWithoutExtension(topologyName).Replace("ozfw.topology.", "", StringComparison.OrdinalIgnoreCase);
+            var hosts = ApplyFiles(hostFiles, GenerationManifest.Key(view.NamespaceRoot, hostsKey), root,
                 CSharpLayerGenerator.SolutionTarget(pack, view),
                 new ApplyOptions(options.ContainsKey("dry-run") || options.ContainsKey("check"), options.ContainsKey("check"), options.ContainsKey("force"), only != null,
                     options.ContainsKey("no-sln")),
                 output, error);
             if (framework == FrameworkReference.Package && !options.ContainsKey("check"))
                 ReportMissingPackageVersions(root, hostFiles, output);
-            if (view.Hosts.Count > 1)
-                output.WriteLine("Not: ön yüzün geliştirme proxy'si tek backend'e gider (vite.config.ts, OZFW_API); birden çok host için gateway Aşama 5b'de.");
+            if (view.Gateway is { } gateway)
+                output.WriteLine($"Gateway: {gateway.ProjectName} (http://localhost:{gateway.Port}); ön yüz OZFW_API=http://localhost:{gateway.Port} ile gateway'e gider.");
             return hosts == Drift ? Drift : result;
         }
 

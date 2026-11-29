@@ -1,7 +1,7 @@
 # Topoloji: hangi host hangi modülleri taşır. Tek komutla tüm modüller (backend + ön yüz) ve host projeleri üretilir:
 #   dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --topology samples/modular/ozfw.topology.yaml
 # Modüler monolit: tüm modüller tek host'ta. Modülleri ayrı host'lara bölmek yalnızca bu dosyayı değiştirir
-# (birbirine bağımlı modüllerin farklı host'larda çalışması için HTTP istemcisi + broker: Aşama 5b).
+# (bkz. ozfw.topology.mikroservis.yaml: aynı modüller ayrı host.larda, gateway ve RabbitMQ ile).
 namespace: USBS
 models: [organizasyon.yaml, stok.yaml]
 hosts:

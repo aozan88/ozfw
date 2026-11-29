@@ -2,6 +2,8 @@
 # (ortak altyapı bir kez: hata yönetimi, JWT, izinler, modül başına OpenAPI, sağlık uçları, outbox işleyicileri).
 #   dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --topology samples/modular/ozfw.topology.yaml
 # Modül listesi (Modules.g.cs, Modules.g.props) topolojiden her üretimde yenilenir; Program.cs ve ayarlar size aittir.
+# Birden çok host: başka host'taki bağımlılıklar için Contracts HTTP istemcileri, YARP gateway ve docker-compose;
+# transport: rabbitmq ile olaylar host'lar arasında RabbitMQ üzerinden taşınır.
 name: modular-host
 description: OzFw.Modular host'u (topolojideki modülleri taşıyan ASP.NET Core uygulaması)
 target: host
@@ -18,3 +20,16 @@ outputs:
   - { scope: host, template: launch_settings, path: "{{ v.backend }}/Hosts/{{ host.ProjectName }}/Properties/launchSettings.json", scaffold: true }
   - { scope: host, template: modules, path: "{{ v.backend }}/Hosts/{{ host.ProjectName }}/Modules.g.cs" }
   - { scope: host, template: modules_props, path: "{{ v.backend }}/Hosts/{{ host.ProjectName }}/Modules.g.props" }
+
+  # Mikroservis: başka host'taki bağımlılıkların Contracts HTTP istemcileri (yalnızca gerekiyorsa üretilir)
+  - { scope: client, template: client_csproj, path: "{{ c.Dir }}/{{ c.ProjectName }}.csproj", scaffold: true }
+  - { scope: client, template: client, path: "{{ c.Dir }}/{{ c.Name }}Client.g.cs" }
+
+  # Birden çok host: YARP gateway + docker-compose (tek host'ta üretilmez)
+  - { template: gateway_csproj, path: "{{ v.backend }}/Hosts/{{ t.Gateway.ProjectName }}/{{ t.Gateway.ProjectName }}.csproj", when: "t.HasGateway", scaffold: true }
+  - { template: gateway_program, path: "{{ v.backend }}/Hosts/{{ t.Gateway.ProjectName }}/Program.cs", when: "t.HasGateway", scaffold: true }
+  - { template: gateway_launch_settings, path: "{{ v.backend }}/Hosts/{{ t.Gateway.ProjectName }}/Properties/launchSettings.json", when: "t.HasGateway", scaffold: true }
+  - { template: gateway_routes, path: "{{ v.backend }}/Hosts/{{ t.Gateway.ProjectName }}/gateway.g.json", when: "t.HasGateway" }
+  - { template: compose, path: "{{ v.backend }}/deploy/docker-compose.yml", when: "t.HasGateway" }
+  - { template: deploy/Dockerfile, path: "{{ v.backend }}/deploy/Dockerfile", when: "t.HasGateway", raw: true, scaffold: true }
+  - { template: deploy/Dockerfile.dockerignore, path: "{{ v.backend }}/deploy/Dockerfile.dockerignore", when: "t.HasGateway", raw: true, scaffold: true }

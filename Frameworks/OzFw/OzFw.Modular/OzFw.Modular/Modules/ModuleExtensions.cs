@@ -18,10 +18,12 @@ public static class ModuleExtensions
     /// <summary>
     /// Modülleri doğrular ve kaydeder: controller keşfi (internal dahil), modül route öneki, açık/kapalı filtresi,
     /// sonra her modülün <see cref="IOzFwModule.Register"/>'ı. Topoloji geçersizse <see cref="ModuleTopologyException"/>.
+    /// <paramref name="remoteModules"/>: başka host'ta çalışan bağımlılıklar (mikroservis topolojisi).
     /// </summary>
-    public static IHostApplicationBuilder AddOzFwModules(this IHostApplicationBuilder builder, IReadOnlyList<IOzFwModule> modules)
+    public static IHostApplicationBuilder AddOzFwModules(this IHostApplicationBuilder builder, IReadOnlyList<IOzFwModule> modules,
+        IReadOnlyCollection<string>? remoteModules = null)
     {
-        var registry = new ModuleRegistry(modules);
+        var registry = new ModuleRegistry(modules, remoteModules);
         builder.Services.AddSingleton(registry);
         builder.Services.TryAddSingleton<IModuleStateProvider, AllModulesEnabled>();
 

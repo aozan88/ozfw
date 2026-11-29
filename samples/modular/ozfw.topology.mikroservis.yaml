@@ -1,0 +1,15 @@
+# Aynı modüller, mikroservis olarak: her modül kendi host'unda. Modül kodu değişmez; yalnızca bu dosya farklıdır.
+#   dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --topology samples/modular/ozfw.topology.mikroservis.yaml
+# Üretilenler: iki host, Stok'un Organizasyon'a ulaştığı Contracts HTTP istemcisi (USBS.Modules.Organizasyon.Client),
+# YARP gateway (5000) ve docker-compose (PostgreSQL + RabbitMQ). Olaylar outbox'tan RabbitMQ'ya yayımlanır.
+namespace: USBS
+models: [organizasyon.yaml, stok.yaml]
+transport: rabbitmq
+gateway: { port: 5000 }
+hosts:
+  - name: OrganizasyonApi
+    port: 5001
+    modules: [Organizasyon]
+  - name: StokApi
+    port: 5002
+    modules: [Stok]

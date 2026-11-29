@@ -2,13 +2,23 @@
   "version": 1,
   "modules": {
     "USBS.#hosts": {
-      "Projects/backend/USBS/Hosts/USBS.Hosts.Api/Modules.g.cs": "eeeca5a5f26aa7092d177d9e7704c27f695c52dbdbac8f26ac8775198cb36251",
+      "Projects/backend/USBS/Hosts/USBS.Hosts.Api/Modules.g.cs": "89077337daa842a04a82edfd92503ee0ab2c68f39ed334da094dfd513fe69a67",
       "Projects/backend/USBS/Hosts/USBS.Hosts.Api/Modules.g.props": "19ce04e7a46b5b9bcd02f165b9b7792202f6e132d169aa701921dc2fc48548f7"
+    },
+    "USBS.#hosts:mikroservis": {
+      "Projects/backend/USBS/deploy/docker-compose.yml": "b73a1f69bee40755f12fc3bb39d071aaf18e780e6284c3f4efa4f29f7a3468f1",
+      "Projects/backend/USBS/Hosts/USBS.Gateway/gateway.g.json": "df3d9789b04f89d900eb1fca1cc8083d9bc2c4dd95d0e8edc2ad86d9efe09445",
+      "Projects/backend/USBS/Hosts/USBS.Hosts.OrganizasyonApi/Modules.g.cs": "c8be9f1cfa511ed9c5695ec893b29aeb1da60081752e27152ac4bef28560922e",
+      "Projects/backend/USBS/Hosts/USBS.Hosts.OrganizasyonApi/Modules.g.props": "29a02f398db983b3f67fd983284d42910d73b932d1f1eee3449011ba96718933",
+      "Projects/backend/USBS/Hosts/USBS.Hosts.StokApi/Modules.g.cs": "8ed75533e3dd346e64e3a74726223383d3270a5d4ce5c6f3cb9d3edc33aaa46a",
+      "Projects/backend/USBS/Hosts/USBS.Hosts.StokApi/Modules.g.props": "c1ba52ab856e8535a9e50762dc34682831f7c2221c1602920298fb6334dd95e2",
+      "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon.Client/OrganizasyonClient.g.cs": "58decd5d7d06d6d66c6ce0c92488993d2976814b6b108ec9aea88ff903af2116"
     },
     "USBS.Organizasyon": {
       "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon.Contracts/OrganizasyonPermissions.g.cs": "980567e05790ad6dc793f2c3a1b5c23e1fe19c86ee4ceb0b720f4c6bad6f4549",
       "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon.Tests/OrganizasyonArchitectureTests.g.cs": "f42fc7aaf18a09caefcd6a52b1a7e84af8c57d3fd734f1c60f9e6eb6ecffb2ae",
       "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon/Api/DepoController.g.cs": "61272f0920577e3791ad2bb3a185f809d41cbb60387a908cc58d0fd9649592ac",
+      "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon/Api/OrganizasyonServisController.g.cs": "d1f6712f9e0e4dd3542f4961e4a7c23e38c931fe439976095dba8fc506ee7f7c",
       "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon/Application/DepoDtos.g.cs": "a5cd86a3e81f896c212dd2c730b6eed5d825434a2710885be0da830c3eb10edd",
       "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon/Application/DepoServisi.g.cs": "8dd7bb31c16c49b154eeb1e1a689e4237a5333c992a33b581c42d88491c467b4",
       "Projects/backend/USBS/Modules/Organizasyon/USBS.Modules.Organizasyon/Application/DepoValidator.g.cs": "1dafc5c0cbad7c6d2ab7dca2eb2930a3913106db082497cfc59fbb4c96ac944e",
@@ -72,6 +82,7 @@
       "Projects/backend/USBS/Modules/Stok/USBS.Modules.Stok/Api/MalzemeFisiController.g.cs": "ab86d7449b60000ba0403a72bf0d8781dae74b47594ccd37ae067f713c03522c",
       "Projects/backend/USBS/Modules/Stok/USBS.Modules.Stok/Api/StokHareketController.g.cs": "9d17f6fc0b590cf0e8a0a0ed2c75fbe28055a47ca16f9526a920e59568ffab18",
       "Projects/backend/USBS/Modules/Stok/USBS.Modules.Stok/Api/StokKartiController.g.cs": "f366b41ce1420b3149f67c0d3f1ad405bc5a670c4511679c2ac13e4ec4a41fd9",
+      "Projects/backend/USBS/Modules/Stok/USBS.Modules.Stok/Api/StokServisController.g.cs": "f150cb6a1f15fdeee2eaf67e11a1ce3e3c584c5f584702fe4d6ae364c4077e42",
       "Projects/backend/USBS/Modules/Stok/USBS.Modules.Stok/Application/BirimDtos.g.cs": "1f3be149e0fa471874c1159b3b69cee9b8ccac1d1f8253498b0113df23e26632",
       "Projects/backend/USBS/Modules/Stok/USBS.Modules.Stok/Application/BirimServisi.g.cs": "943f885f13d9e9b3e60b8dfbec4a529d5e17acdd71975c54b63ccc1573f413d0",
       "Projects/backend/USBS/Modules/Stok/USBS.Modules.Stok/Application/BirimValidator.g.cs": "686982432a684fdb3c68fcf3786cae54fa87acf704fd8199deb5e1c0634db4b9",

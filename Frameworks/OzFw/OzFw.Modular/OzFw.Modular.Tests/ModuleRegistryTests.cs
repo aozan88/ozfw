@@ -28,6 +28,19 @@ public class ModuleRegistryTests
     }
 
     [Fact]
+    public void Baska_hostta_calisan_bagimlilik_uzak_modul_olarak_kabul_edilir()
+    {
+        // Mikroservis topolojisi: Stok bu host'ta, Organizasyon başka host'ta (Contracts HTTP istemcisiyle)
+        var registry = new ModuleRegistry([M(0, "Satis", "Stok"), M(1, "Stok", "Organizasyon")], ["Organizasyon"]);
+
+        Assert.Equal(["Stok", "Satis"], registry.InitializationOrder.Select(m => m.Name));
+        Assert.Equal(["Organizasyon"], registry.RemoteModules);
+        Assert.Null(registry.Find("Organizasyon"));
+
+        Assert.Contains(ModuleRegistry.Validate([M(0, "Stok")], ["stok"]), p => p.Contains("hem bu host'ta hem uzak"));
+    }
+
+    [Fact]
     public void Yinelenen_ad_sema_ve_assembly_bildirilir()
     {
         var problems = ModuleRegistry.Validate(

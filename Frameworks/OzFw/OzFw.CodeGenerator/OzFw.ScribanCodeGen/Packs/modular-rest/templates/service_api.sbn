@@ -1,0 +1,31 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using OzFw.Modular.Web;
+{{~ if m.HasQueries ~}}
+using {{ v.ns }}.Contracts;
+{{~ end ~}}
+using {{ v.ns }}.Infrastructure;
+
+namespace {{ v.ns }}.Api
+{
+    /// <summary>
+    /// Servisler arası uçlar ({{ m.RoutePrefix }}/_servis): başka bir host'ta çalışan modüller bu modüle üretilen
+    /// {{ v.ns }}.Client istemcisiyle buradan ulaşır (referans doğrulaması{{ if m.HasQueries }}, Contracts sorguları{{ end }}). Kimlik
+    /// doğrulaması gerekir: kullanıcının aktarılan token'ı ya da servis token'ı. OpenAPI dokümanında görünmez.
+    /// </summary>
+    [Route("_servis")]
+    [Authorize]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    internal sealed class {{ m.Name }}ServisController : ApiControllerBase
+    {
+        [HttpGet("referans/{varlik}/{id:guid}")]
+        public async Task<ActionResult<ApiResponse<bool>>> Referans(string varlik, Guid id, [FromServices] {{ m.DbContextClass }} db, CancellationToken ct) =>
+            OkResponse(await new {{ m.Name }}ReferenceValidator(db).ExistsAsync("{{ m.Name }}", varlik, id, ct));
+{{~ for q in m.Queries ~}}
+
+        [HttpGet("sorgular/{{ q.Route }}")]
+        public async Task<ActionResult<ApiResponse<{{ q.ReturnType }}>>> {{ q.Name }}({{ if q.FromQueryParams != "" }}{{ q.FromQueryParams }}, {{ end }}[FromServices] {{ m.QueriesInterface }} sorgular, CancellationToken ct) =>
+            OkResponse(await sorgular.{{ q.Method }}({{ if q.ArgList != "" }}{{ q.ArgList }}, {{ end }}ct));
+{{~ end ~}}
+    }
+}
