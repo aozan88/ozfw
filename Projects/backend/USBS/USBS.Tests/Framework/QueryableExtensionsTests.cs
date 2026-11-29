@@ -88,8 +88,20 @@ public class QueryableExtensionsTests
     [Fact]
     public async Task Metin_aramasi_buyuk_kucuk_harf_ve_turkce_karakter_duyarsiz()
     {
-        var result = await Data().ApplyQuery(new BaseRequestDto<Urun> { Size = -1, Filter = Leaf("ad", "contains", Json("\"İNC\"")) });
-        Assert.Equal("İncir", Assert.Single(result.ObjectValue!).Ad);
+        // Değer tr-TR ile küçültülür; kolon tarafı veritabanında LOWER() (veritabanı collation'ı), bellek içinde
+        // string.ToLower() (geçerli kültür) olur. Bellek içi değerlendirmede Türkçe kültür varsayılır: testi
+        // çalıştıran makinenin kültüründen (ör. Linux CI'da invariant) bağımsız olsun.
+        var onceki = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+        try
+        {
+            var result = await Data().ApplyQuery(new BaseRequestDto<Urun> { Size = -1, Filter = Leaf("ad", "contains", Json("\"İNC\"")) });
+            Assert.Equal("İncir", Assert.Single(result.ObjectValue!).Ad);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = onceki;
+        }
     }
 
     [Fact]
