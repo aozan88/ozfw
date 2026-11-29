@@ -25,6 +25,7 @@ Repo içindeki **USBS** uygulaması bu altyapının örnek kullanımıdır.
 - [Modelden servis üretmek](#modelden-servis-üretmek)
 - [Repo yapısı](#repo-yapısı)
 - [Framework bileşenleri](#framework-bileşenleri)
+- [Modüler çekirdek (OzFw.Modular)](#modüler-çekirdek-ozfwmodular)
 - [API sözleşmesi](#api-sözleşmesi)
 - [Altyapı seçimi](#altyapı-seçimi)
 - [Yol haritası](#yol-haritası)
@@ -155,9 +156,56 @@ Her modül aynı katman düzenini izler:
 | `OzFw.EventManagement` | ✅ | `IEventBus`; RabbitMQ ve Kafka uygulamaları |
 | `OzFw.Logging` | ✅ | Serilog yapılandırması, Elasticsearch (isteğe bağlı), Graylog |
 | `OzFw.Caching` | ✅ | `IKonCache`, Redis uygulaması |
+| `OzFw.Modular.Abstractions` | ✅ | Bağımlılıksız: `Entity`/`AggregateRoot`/`AuditableAggregateRoot`, `ISoftDeletable`, `Result`/`Error`, `IIntegrationEvent`, `IUnitOfWork`, sayfalama, `PermissionDefinition`. Modüllerin Contracts projeleri yalnızca buna bağlanır |
+| `OzFw.Modular` | ✅ | Modüler çekirdek: `IOzFwModule` + topoloji doğrulaması, modül route öneki ve açık/kapalı filtresi, modül başına OpenAPI; `ModuleDbContext` (şema, iş birimi, soft-delete) + outbox/inbox + takılabilir `IOutboxDispatcher`; JWT + `[HasPermission]`; `ApiResponse<T>` zarfı (bkz. [Modüler çekirdek](#modüler-çekirdek-ozfwmodular)) |
+| `OzFw.Modular.Testing` | ✅ | Modül sınırı kuralları (başka modülün iç assembly/namespace'i, domain → altyapı, Contracts bağımlılıkları) |
 | `OzFw.Notification` | 🚧 | Mail, SMS, SignalR — yalnızca ayar sınıfları |
 | `OzFw.FileManagement`, `OzFw.Localization`, `OzFw.Configuration` | 🚧 | İskelet |
 | `OzFw.Security`, `OzFw.Reporting`, `OzFw.Containerization` | 📝 | Planlandı |
+
+---
+
+## Modüler çekirdek (OzFw.Modular)
+
+Modül bir kütüphanedir, host bir dağıtım kararıdır: aynı modül tek süreçte (modüler monolit) ya da ayrı serviste
+çalışır, kod değişmez. Çekirdek justERP'nin BuildingBlocks'undan hasat edildi
+([fizibilite §3](docs/fizibilite-moduler-uretim.md#3-hedef-topoloji-bağımsız-modül)).
+
+```csharp
+public sealed class StokModule : IOzFwModule
+{
+    public string Name => "Stok";
+    public string Schema => "stok";
+    public string? RoutePrefix => "api/stok";              // internal controller'lar ve minimal uçlar bu önekle
+    public IReadOnlyList<string> DependsOn => ["Organizasyon"];
+
+    public void Register(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDbContext<StokDbContext>(this);  // ConnectionStrings:Stok → yoksa ConnectionStrings:Default
+        services.AddIntegrationEventHandler<SiparisOnaylandi, StokRezervasyonu>();
+        services.AddPermissionDefinitions(StokPermissions.All);
+    }
+
+    public Task InitializeAsync(IServiceProvider sp, CancellationToken ct) => sp.MigrateModuleAsync<StokDbContext>(ct);
+}
+
+// Host (Program.cs): modül listesi açık; topoloji geçersizse (eksik/döngüsel bağımlılık, yinelenen şema) başlamaz.
+IOzFwModule[] modules = [new OrganizasyonModule(), new StokModule()];
+builder.Services.AddOzFwModularWeb().AddOzFwSecurity(builder.Configuration).AddOzFwModuleOpenApi(modules);
+builder.AddOzFwModules(modules);
+var app = builder.Build();
+app.UseExceptionHandler(); app.UseAuthentication(); app.UseAuthorization();
+app.MapOzFwModules();   // controller'lar + modül uçları
+app.MapOpenApi();       // /openapi/stok.json, /openapi/organizasyon.json
+await app.InitializeOzFwModulesAsync();   // bağımlılık sırasıyla migration + seed
+```
+
+- **İş birimi + outbox:** komut değişiklikleri ve `db.AddIntegrationEvent(...)` tek `SaveChangesAsync`'te yazılır;
+  `OutboxProcessor` olayları `IOutboxDispatcher`'a verir. Varsayılan süreç içi dağıtıcıdır (işleyici başına
+  tekrar-çalışmaz takibi, üstel geri çekilme); ayrı servislerde `UseOutboxDispatcher<T>()` ile broker dağıtıcısı takılır.
+- **İdempotent tüketici:** `if (!await db.TryBeginInboxAsync(e, nameof(Isleyici), ct)) return;`
+- **İzinler:** `[HasPermission("stok.fis.onay")]`; kullanıcı izinlerini `IUserPermissionProvider` (kimlik modülü) verir.
+- **Mimari testler:** `ModuleArchitectureRules` her modül için sınır ihlallerini listeler.
 
 ---
 

@@ -335,6 +335,18 @@ Tahminler 1 geliştirici, tam zaman, kaba (±%40). Paralel justERP geliştirmesi
 | 5 | **Topoloji** | `ozfw.topology`, host üretimi, Contracts HTTP istemcisi, YARP gateway, RabbitMQ/Kafka taşıma, compose çıktısı (apphost-analiz C aşamasıyla birleşir) | 2-3 hafta | 1, 2 |
 | 6 | **Pilot + paketleme** | justERP'de bir modül (Kalite/SatinAlma) üretimle; el yazımıyla kıyas; `dotnet tool` + NuGet | 1-2 hafta | 2, 4 |
 
+**Aşama 1 uygulandı (`feature/modular-core`, 29 Kasım 2026):** `Frameworks/OzFw/OzFw.Modular/` altında
+`OzFw.Modular.Abstractions` (bağımlılıksız; Contracts'ların tek OzFW referansı), `OzFw.Modular`, `OzFw.Modular.Testing`
+ve 30 testlik `OzFw.Modular.Tests` (TestServer'da gerçek host, EF InMemory ile outbox/inbox). justERP'ye göre eklenenler:
+topoloji doğrulaması (yinelenen ad/şema/assembly, eksik ve döngüsel bağımlılık) ve bağımlılık sıralı başlatma;
+`RoutePrefix` ile modül route öneki (E8) ve minimal uçlar için `MapEndpoints`; modül başına OpenAPI dokümanı;
+modül başına bağlantı dizesi (E6); takılabilir `IOutboxDispatcher` ve `OutboxOptions`; sağlayıcı/konvansiyon seçenekleri
+(`ModuleDbContextOptions`: snake_case, migration tablosu, sağlayıcı); `IUnitOfWork` (E4'ün çekirdek tarafı); şube
+başlığı yapılandırılabilir (`Security:BranchHeader`). ERP'ye özgü `TicariBelge`/`TicariHesap`/`GenelDurum` justERP'de kaldı.
+**Kalanlar:** RabbitMQ/Kafka `IOutboxDispatcher` uygulaması ve broker tarafı tüketici (Aşama 5 ile), çoklu örnek için
+`SKIP LOCKED`, `timestamptz` + denetim kolonu adlarını kapsayan tam konvansiyon profili ve `GenericRepository`'nin kaydetmeyi
+bırakması (generator pack'leriyle, Aşama 2), justERP'nin bu pakete geçmesi (takım kararı).
+
 Toplam ~13-19 hafta. **Asgari değerli dilim** (aşama 0-2 + 6, frontend'siz, monolit-only): ~7-10 hafta; justERP'de
 kalan tanım tablolarını ve belge iskeletlerini üretmeye yeter.
 
