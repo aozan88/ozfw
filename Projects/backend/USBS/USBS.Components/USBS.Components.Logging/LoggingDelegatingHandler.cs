@@ -13,7 +13,7 @@ namespace USBS.Components.Logging
     {
         private readonly ILogger<LoggingDelegatingHandler> _logger;
         private readonly IHttpContextAccessor _contextAccessor;
-        private readonly IKonLogger _konLogger; // Optional dependency
+        private readonly IKonLogger? _konLogger; // Optional dependency
         private readonly bool _hasKonLogger;
 
         public LoggingDelegatingHandler(
@@ -57,7 +57,7 @@ namespace USBS.Components.Logging
                 // Use KonLogger if available
                 if (_hasKonLogger)
                 {
-                    _konLogger.LogInformation($"HTTP Request: {request.Method} {request.RequestUri}");
+                    _konLogger?.LogInformation($"HTTP Request: {request.Method} {request.RequestUri}");
                 }
 
                 // Execute the request
@@ -67,21 +67,21 @@ namespace USBS.Components.Logging
                 if (response.IsSuccessStatusCode)
                 {
                     _logger.LogInformation("Received success response from {Url}: {StatusCode}",
-                        response.RequestMessage.RequestUri, (int)response.StatusCode);
+                        response.RequestMessage?.RequestUri, (int)response.StatusCode);
 
                     if (_hasKonLogger)
                     {
-                        _konLogger.LogInformation($"HTTP Response: {(int)response.StatusCode} from {response.RequestMessage.RequestUri}");
+                        _konLogger?.LogInformation($"HTTP Response: {(int)response.StatusCode} from {response.RequestMessage?.RequestUri}");
                     }
                 }
                 else
                 {
                     _logger.LogWarning("Received non-success response from {Url}: {StatusCode}",
-                        response.RequestMessage.RequestUri, (int)response.StatusCode);
+                        response.RequestMessage?.RequestUri, (int)response.StatusCode);
 
                     if (_hasKonLogger)
                     {
-                        _konLogger.LogWarning($"HTTP Error Response: {(int)response.StatusCode} from {response.RequestMessage.RequestUri}");
+                        _konLogger?.LogWarning($"HTTP Error Response: {(int)response.StatusCode} from {response.RequestMessage?.RequestUri}");
                     }
                 }
 
@@ -90,15 +90,15 @@ namespace USBS.Components.Logging
             catch (HttpRequestException ex) when (ex.InnerException is SocketException se &&
                                                  se.SocketErrorCode == SocketError.ConnectionRefused)
             {
-                var hostWithPort = request.RequestUri.IsDefaultPort
-                    ? request.RequestUri.DnsSafeHost
-                    : $"{request.RequestUri.DnsSafeHost}:{request.RequestUri.Port}";
+                var hostWithPort = request.RequestUri!.IsDefaultPort
+                    ? request.RequestUri!.DnsSafeHost
+                    : $"{request.RequestUri!.DnsSafeHost}:{request.RequestUri!.Port}";
 
                 _logger.LogCritical(ex, "Connection failed to {Host}. Check service configuration.", hostWithPort);
 
                 if (_hasKonLogger)
                 {
-                    _konLogger.LogCritical($"Connection failed to {hostWithPort}: {ex.Message}");
+                    _konLogger?.LogCritical($"Connection failed to {hostWithPort}: {ex.Message}");
                 }
 
                 return new HttpResponseMessage(HttpStatusCode.BadGateway)
@@ -112,7 +112,7 @@ namespace USBS.Components.Logging
 
                 if (_hasKonLogger)
                 {
-                    _konLogger.LogError($"HTTP Request Error: {ex.Message}");
+                    _konLogger?.LogError($"HTTP Request Error: {ex.Message}");
                 }
 
                 return new HttpResponseMessage(HttpStatusCode.InternalServerError)

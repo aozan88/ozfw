@@ -121,7 +121,7 @@ public class InfrastructureSelectionTests
         Assert.Null(await cache.GetAsync<string>("urun:1"));
 
         await cache.SetAsync("kisa", "x", TimeSpan.FromMilliseconds(30));
-        await Task.Delay(100);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
         Assert.False(await cache.ExistsAsync("kisa"));
     }
 }

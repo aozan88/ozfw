@@ -4,7 +4,7 @@ namespace USBS.Common.Dtos.OrtakDtos
 {
     public class SistemTanimTipiDto : BaseDto
     {
-        public string TanimTipiAdi { get; set; }
-        public string Aciklama { get; set; }
+        public string TanimTipiAdi { get; set; } = null!;
+        public string Aciklama { get; set; } = null!;
     }
 }

@@ -13,10 +13,10 @@ namespace OzFwRedisCaching
 
         public async Task<T> GetAsync<T>(string key)
         {
-            if (!_config.IsEnabled) return default;
+            if (!_config.IsEnabled) return default!;
             // Real implementation would use StackExchange.Redis
             Console.WriteLine($"[Redis GET] {_config.ConnectionString} - Key: {key}");
-            return default;
+            return default!;
         }
 
         public async Task<T> GetAsync<T>(string key, Func<Task<T>> factory, TimeSpan? expiration = null)

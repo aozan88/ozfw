@@ -32,7 +32,7 @@ public static class ServiceDefaultsProject
         }
         catch (Exception ex)
         {
-            Console.WriteLine("Exception while registering ServiceDefaults");
+            Console.WriteLine($"Exception while registering ServiceDefaults: {ex.Message}");
         }
     }
 

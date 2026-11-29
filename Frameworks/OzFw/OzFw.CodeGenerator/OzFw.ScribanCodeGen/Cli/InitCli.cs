@@ -101,7 +101,7 @@ namespace OzFw.ScribanCodeGen.Cli
             output.WriteLine($"  dotnet run --project Projects/backend/{ns}/Hosts/{ns}.Hosts.Api   # PostgreSQL: appsettings.Development.json");
             output.WriteLine($"  cd Projects/frontend/{ns} && npm install && npm run dev");
             if (!files.Any(f => f.Path == "nuget.config"))
-                output.WriteLine($"OzFw.* {ToolInfo.Version} paketleri NuGet kaynaklarınızda olmalı (iç besleme için: ozfw init --feed <klasör|url>).");
+                output.WriteLine($"OzFw.* {ToolInfo.Version} paketleri nuget.org'dan gelir (iç besleme kullanmak için: ozfw init --feed <klasör|url>).");
             return CodeGenCli.Ok;
         }
 
