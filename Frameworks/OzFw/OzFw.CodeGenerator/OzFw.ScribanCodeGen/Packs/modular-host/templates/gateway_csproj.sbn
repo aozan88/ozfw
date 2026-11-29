@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Gateway (YARP): modül önekleri (/api/<modul>/...) topolojideki host'lara yönlenir. Yönlendirme tablosu gateway.g.json'da
+       (topolojiden her üretimde yenilenir). Bu dosya bir kez üretildi ve size aittir. -->
+  <PropertyGroup>
+    <RootNamespace>{{ t.Gateway.ProjectName }}</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Yarp.ReverseProxy" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Update="gateway.g.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

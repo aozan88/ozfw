@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "Gateway": {
+      "commandName": "Project",
+      "launchBrowser": false,
+      "applicationUrl": "http://localhost:{{ t.Gateway.Port }}",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

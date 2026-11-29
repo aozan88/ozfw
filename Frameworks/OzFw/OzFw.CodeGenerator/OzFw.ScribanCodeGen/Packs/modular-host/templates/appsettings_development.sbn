@@ -5,6 +5,19 @@
   "Jwt": {
     "SecretKey": "yalnizca-gelistirme-icin-en-az-32-karakterlik-anahtar"
   },
+{{~ if host.HasRemotes ~}}
+  "Servisler": {
+{{~ for r in host.Remotes ~}}
+    "{{ r.Module.Name }}": "{{ r.Url }}"{{ if !for.last }},{{ end }}
+{{~ end ~}}
+  },
+{{~ end ~}}
+{{~ if host.UsesRabbitMq ~}}
+  "RabbitMq": {
+    "Uri": "amqp://guest:guest@localhost:5672/",
+    "Service": "{{ host.Kebab }}"
+  },
+{{~ end ~}}
   "Database": {
     "CreateTablesWithoutMigrations": true
   }

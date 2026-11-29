@@ -120,7 +120,9 @@ namespace OzFw.ScribanCodeGen.Code
                 {
                     Name = q.Name,
                     ReturnType = q.Returns,
-                    ParamList = string.Join(", ", q.Parameters.Select(p => $"{p.Type} {Naming.ToCamelIdentifier(p.Name)}"))
+                    ParamList = string.Join(", ", q.Parameters.Select(p => $"{p.Type} {Naming.ToCamelIdentifier(p.Name)}")),
+                    ParamNames = q.Parameters.Select(p => Naming.ToCamelIdentifier(p.Name)).ToList(),
+                    FromQueryParams = string.Join(", ", q.Parameters.Select(p => $"[FromQuery] {p.Type} {Naming.ToCamelIdentifier(p.Name)}"))
                 }).ToList()
             };
         }
@@ -147,7 +149,16 @@ namespace OzFw.ScribanCodeGen.Code
         /// <summary>"Guid stokKartiId, Guid depoId" (CancellationToken hariç).</summary>
         public required string ParamList { get; init; }
         public string Method => Name + "Async";
+        /// <summary>Uzak çağrı yolu: "stok-bakiyesi".</summary>
+        public string Route => Naming.ToKebab(Name);
+        /// <summary>Parametre adları (camelCase; sorgu dizesi anahtarları).</summary>
+        public List<string> ParamNames { get; init; } = new();
+        public string ArgList => string.Join(", ", ParamNames);
+        /// <summary>[FromQuery] parametreleri: "[FromQuery] Guid stokKartiId, [FromQuery] Guid depoId".</summary>
+        public string FromQueryParams { get; init; } = "";
         public string FullParamList => ParamList.Length == 0 ? "CancellationToken ct" : ParamList + ", CancellationToken ct";
+        /// <summary>İstemcinin sorgu dizesi (interpolasyonlu): "?stokKartiId={Q(stokKartiId)}&amp;depoId={Q(depoId)}".</summary>
+        public string ClientQueryString => ParamNames.Count == 0 ? "" : "?" + string.Join("&", ParamNames.Select(p => $"{p}={{Q({p})}}"));
     }
 
     public sealed class ProjectionView

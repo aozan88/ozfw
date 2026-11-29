@@ -4,17 +4,30 @@
 // </auto-generated>
 #nullable enable
 
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using OzFw.Modular.Modules;
 
 namespace USBS.Hosts.Api
 {
-    /// <summary>Api host'unun modülleri (topolojiden; yansıma ile tarama yok). Başlatma sırası bağımlılıklardan çıkar.</summary>
+    /// <summary>Api host'unun modülleri ve topolojiye bağlı kayıtları (topolojiden; yansıma ile tarama yok).</summary>
     internal static class HostModules
     {
+        /// <summary>Bu host'ta çalışan modüller. Başlatma sırası bağımlılıklardan çıkar.</summary>
         public static IReadOnlyList<IOzFwModule> All { get; } =
         [
             new USBS.Modules.Organizasyon.OrganizasyonModule(),
             new USBS.Modules.Stok.StokModule(),
         ];
+
+        /// <summary>Bu host'taki modüllerin başka host'ta çalışan bağımlılıkları (Contracts HTTP istemcisiyle ulaşılır).</summary>
+        public static IReadOnlyCollection<string> Remote { get; } = [];
+
+        /// <summary>
+        /// Topolojiye bağlı kayıtlar: başka host'taki bağımlılıkların Contracts HTTP istemcileri. Modüller kaydedildikten sonra çağrılır.
+        /// </summary>
+        public static void AddTopology(IServiceCollection services, IConfiguration configuration)
+        {
+        }
     }
 }

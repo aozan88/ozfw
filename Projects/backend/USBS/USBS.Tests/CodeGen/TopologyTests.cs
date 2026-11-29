@@ -81,8 +81,19 @@ public class TopologyTests
 
         Assert.Empty(Hatalar("models: [a]\nhosts:\n  - { name: Api, modules: [Organizasyon, Stok] }", org, stok));
 
-        var ayri = Hatalar("models: [a]\nhosts:\n  - { name: Org, modules: [Organizasyon] }\n  - { name: Stok, modules: [Stok] }", org, stok);
-        Assert.Contains(ayri, e => e.Contains("'Stok' (Stok) 'Organizasyon' (Org) modülüne bağımlı") && e.Contains("Aşama 5b"));
+        // Farklı host'lardaki bağımlılık geçerli (Contracts HTTP istemcisi); birden çok host'ta gateway 5000, host'lar 5001'den
+        var ayri = TopologyLoader.Read("models: [a]\nhosts:\n  - { name: Org, modules: [Organizasyon] }\n  - { name: Stok, modules: [Stok] }");
+        var ayriHatalar = new List<string>();
+        TopologyLoader.Validate(ayri, [org, stok], ayriHatalar);
+        Assert.Empty(ayriHatalar);
+        Assert.Equal(5000, ayri.GatewayPort);
+        Assert.Equal([5001, 5002], ayri.Hosts.Select(h => h.Port!.Value));
+        Assert.Equal(Transports.InProcess, ayri.Transport);
+
+        Assert.Contains(Hatalar("transport: kafka\nmodels: [a]\nhosts:\n  - { name: Api, modules: [Organizasyon, Stok] }", org, stok),
+            e => e.Contains("transport 'kafka' geçersiz"));
+        Assert.Contains(Hatalar("gateway: { port: 5001 }\nmodels: [a]\nhosts:\n  - { name: Org, port: 5001, modules: [Organizasyon] }\n  - { name: Stok, modules: [Stok] }", org, stok),
+            e => e.Contains("Gateway portu (5001)"));
 
         var hatalar = Hatalar("models: [a]\nhosts:\n  - { name: Api, port: 5000, modules: [Organizasyon, Cari] }\n  - { name: Iki, port: 5000, modules: [Organizasyon] }", org, stok);
         Assert.Contains(hatalar, e => e.Contains("'Cari' modülünün modeli yok"));
@@ -95,6 +106,81 @@ public class TopologyTests
 
         var ex = Assert.Throws<ModelReadException>(() => TopologyLoader.Read("models: [a]\nhosts:\n  - { name: Api, modules: [X], replicas: 2 }"));
         Assert.Contains("bilinmeyen anahtar 'replicas'", ex.Message);
+    }
+
+    [Fact]
+    public void Baska_hosttaki_modulun_olayini_tuketmek_rabbitmq_ister()
+    {
+        var org = Modul("Organizasyon");
+        var satis = ModelNormalizer.Normalize(new YamlModelReader().Read("""
+            module: Satis
+            pack: modular-rest
+            namespace: USBS
+            dependsOn: [Organizasyon]
+            events:
+              consumes:
+                - Organizasyon.DepoAcildi: { handler: DepoAcilinca }
+            aggregates:
+              - name: Siparis
+                fields: { kod: string(20)! }
+            """), PackCatalog.Load("modular-rest").ToModelRules());
+        const string hosts = "models: [a]\nhosts:\n  - { name: Org, modules: [Organizasyon] }\n  - { name: Satis, modules: [Satis] }";
+
+        Assert.Contains(Hatalar(hosts, org, satis), e => e.Contains("'Satis' (Satis) 'Organizasyon.DepoAcildi' olayını tüketiyor") && e.Contains("transport: rabbitmq"));
+        Assert.Empty(Hatalar("transport: rabbitmq\n" + hosts, org, satis));
+        Assert.Empty(Hatalar("models: [a]\nhosts:\n  - { name: Api, modules: [Organizasyon, Satis] }", org, satis));
+    }
+
+    [Fact]
+    public void Mikroservis_topolojisi_istemci_gateway_ve_compose_uretir()
+    {
+        var loaded = TopologyLoader.Load(Path.Combine(RepoRoot, "samples", "modular", "ozfw.topology.mikroservis.yaml"));
+        var files = CSharpLayerGenerator.GenerateHosts(PackCatalog.Load("modular-host"), TopologyView.From(loaded));
+        string Dosya(string yol) => files.Single(f => f.RelativePath == "Projects/backend/USBS/" + yol).Content;
+
+        var stok = Dosya("Hosts/USBS.Hosts.StokApi/Modules.g.cs");
+        Assert.Contains("new USBS.Modules.Stok.StokModule(),", stok);
+        Assert.DoesNotContain("OrganizasyonModule", stok);
+        Assert.Contains("Remote { get; } = [\"Organizasyon\"];", stok);
+        Assert.Contains("USBS.Modules.Organizasyon.Client.OrganizasyonClientExtensions.AddOrganizasyonClient(services, configuration);", stok);
+        Assert.Contains("OzFw.Modular.RabbitMq.RabbitMqExtensions.AddOzFwRabbitMq(services, configuration);", stok);
+        Assert.Contains("Remote { get; } = [];", Dosya("Hosts/USBS.Hosts.OrganizasyonApi/Modules.g.cs"));
+        Assert.Contains(@"..\..\Modules\Organizasyon\USBS.Modules.Organizasyon.Client\USBS.Modules.Organizasyon.Client.csproj", Dosya("Hosts/USBS.Hosts.StokApi/Modules.g.props"));
+        Assert.Contains("OzFw.Modular.RabbitMq.csproj", Dosya("Hosts/USBS.Hosts.StokApi/Modules.g.props"));
+        Assert.Contains("builder.AddOzFwModules(modules, HostModules.Remote);", Dosya("Hosts/USBS.Hosts.StokApi/Program.cs"));
+
+        var ayarlar = Dosya("Hosts/USBS.Hosts.StokApi/appsettings.Development.json");
+        Assert.Contains("\"Organizasyon\": \"http://localhost:5001/\"", ayarlar);
+        Assert.Contains("\"Service\": \"stok-api\"", ayarlar);
+
+        var istemci = Dosya("Modules/Organizasyon/USBS.Modules.Organizasyon.Client/OrganizasyonClient.g.cs");
+        Assert.Contains("internal sealed class OrganizasyonReferansIstemcisi(HttpClient http) : IExternalReferenceValidator", istemci);
+        Assert.Contains("module == \"Organizasyon\" && entity is \"Depo\";", istemci);
+        Assert.Contains("$\"api/organizasyon/_servis/referans/{Uri.EscapeDataString(entity)}/{id}\"", istemci);
+        Assert.Contains(".AddHttpMessageHandler<ServiceAuthenticationHandler>()", istemci);
+
+        var rotalar = Dosya("Hosts/USBS.Gateway/gateway.g.json");
+        Assert.Contains("\"stok\": { \"ClusterId\": \"stok-api\", \"Match\": { \"Path\": \"/api/stok/{**yol}\" } }", rotalar);
+        Assert.Contains("\"organizasyon-api\": { \"Destinations\": { \"d1\": { \"Address\": \"http://localhost:5001/\" } } }", rotalar);
+        System.Text.Json.JsonDocument.Parse(rotalar).Dispose();
+        Assert.Contains("\"applicationUrl\": \"http://localhost:5000\"", Dosya("Hosts/USBS.Gateway/Properties/launchSettings.json"));
+
+        var compose = Dosya("deploy/docker-compose.yml");
+        Assert.Contains("context: ../../../..", compose);
+        Assert.Contains("Servisler__Organizasyon: http://organizasyon-api:8080/", compose);
+        Assert.Contains("RabbitMq__Service: stok-api", compose);
+        Assert.Contains("ReverseProxy__Clusters__stok-api__Destinations__d1__Address: http://stok-api:8080/", compose);
+        Assert.Contains("rabbitmq:4.0-management", compose);
+
+        // Tek host'ta istemci, gateway ve compose üretilmez
+        var monolit = CSharpLayerGenerator.GenerateHosts(PackCatalog.Load("modular-host"), TopologyView.From(TopologyLoader.Load(SampleTopology)));
+        Assert.DoesNotContain(monolit, f => f.RelativePath.Contains("Gateway") || f.RelativePath.Contains(".Client/") || f.RelativePath.Contains("/deploy/"));
+
+        // Repodaki üretilmiş dosyalar güncel
+        var stale = files.Where(f => !f.Scaffold).Where(f => !File.Exists(Path.Combine(RepoRoot, f.RelativePath)) ||
+                                     File.ReadAllText(Path.Combine(RepoRoot, f.RelativePath)).Replace("\r\n", "\n") != f.Content)
+            .Select(f => f.RelativePath).ToList();
+        Assert.True(stale.Count == 0, "Mikroservis dosyaları topolojiyle uyuşmuyor; --topology ile yeniden üretin:\n" + string.Join("\n", stale));
     }
 
     [Fact]

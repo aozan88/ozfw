@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OzFw.Modular.Testing\OzFw.Modular.Testing.csproj" />
+    <ProjectReference Include="..\OzFw.Modular.RabbitMq\OzFw.Modular.RabbitMq.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -24,6 +24,18 @@ namespace OzFw.ScribanCodeGen.Model
         public List<string> Models { get; set; } = new();
 
         public List<HostModel> Hosts { get; set; } = new();
+
+        /// <summary>Olay taşıma: inprocess (varsayılan; tek süreç) ya da rabbitmq (host'lar arası).</summary>
+        public string? Transport { get; set; }
+
+        /// <summary>Birden çok host'un önündeki gateway'in portu (host'lar 1'den fazlaysa varsayılan 5000).</summary>
+        public int? GatewayPort { get; set; }
+    }
+
+    public static class Transports
+    {
+        public const string InProcess = "inprocess";
+        public const string RabbitMq = "rabbitmq";
     }
 
     public sealed class HostModel
@@ -77,9 +89,9 @@ namespace OzFw.ScribanCodeGen.Model
         }
 
         /// <summary>
-        /// Kurallar: modül adları tekil; her modül tam bir host'ta; host adları ve portları tekil; tüm modeller aynı kök
-        /// namespace'te ve modular-rest paketinde; bir modülün dependsOn'u aynı host'ta (farklı host'lar arası Contracts
-        /// çağrısı HTTP istemcisi gerektirir, henüz üretilmiyor).
+        /// Kurallar: modül adları tekil; her modül tam bir host'ta; host adları ve portları (gateway dahil) tekil; tüm
+        /// modeller aynı kök namespace'te ve modular-rest paketinde; dependsOn'daki modül başka host'taysa ona Contracts
+        /// HTTP istemcisiyle ulaşılır; başka host'taki modülün olayını tüketmek <c>transport: rabbitmq</c> ister.
         /// </summary>
         public static void Validate(TopologyModel topology, IReadOnlyList<CodeGenModel> models, List<string> errors)
         {
@@ -98,9 +110,15 @@ namespace OzFw.ScribanCodeGen.Model
             foreach (var model in models.Where(m => m.Pack != "modular-rest"))
                 errors.Add($"'{model.Module}' modülü '{model.Pack ?? "classic-usbs"}' paketinde; host'lar yalnızca modular-rest modüllerini taşır.");
 
+            topology.Transport = string.IsNullOrWhiteSpace(topology.Transport) ? Transports.InProcess : topology.Transport.Trim().ToLowerInvariant();
+            if (topology.Transport is not (Transports.InProcess or Transports.RabbitMq))
+                errors.Add($"transport '{topology.Transport}' geçersiz ({Transports.InProcess}, {Transports.RabbitMq}).");
+            if (topology.Hosts.Count > 1)
+                topology.GatewayPort ??= DefaultPort;
+
             var known = models.ToDictionary(m => m.Module, StringComparer.OrdinalIgnoreCase);
             var hostOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var port = DefaultPort;
+            var port = topology.GatewayPort is { } gateway ? gateway + 1 : DefaultPort;
             foreach (var host in topology.Hosts)
             {
                 host.Name = host.Name.Trim();
@@ -127,6 +145,8 @@ namespace OzFw.ScribanCodeGen.Model
                 errors.Add($"Host adı birden fazla: '{group.Key}'.");
             foreach (var group in topology.Hosts.GroupBy(h => h.Port).Where(g => g.Count() > 1))
                 errors.Add($"Aynı portu kullanan host'lar: {string.Join(", ", group.Select(h => h.Name))} ({group.Key}).");
+            if (topology.GatewayPort is { } gatewayPort && topology.Hosts.Any(h => h.Port == gatewayPort))
+                errors.Add($"Gateway portu ({gatewayPort}) bir host'un portuyla aynı.");
             foreach (var model in models.Where(m => !hostOf.ContainsKey(m.Module)))
                 errors.Add($"'{model.Module}' modülü hiçbir host'ta değil.");
 
@@ -136,9 +156,15 @@ namespace OzFw.ScribanCodeGen.Model
                 {
                     if (!known.ContainsKey(dependency))
                         errors.Add($"'{model.Module}' modülü '{dependency}' modülüne bağımlı ama onun modeli topolojide yok.");
-                    else if (hostOf.TryGetValue(dependency, out var other) && other != hostOf[model.Module])
-                        errors.Add($"'{model.Module}' ({hostOf[model.Module]}) '{dependency}' ({other}) modülüne bağımlı: farklı host'lar arası Contracts çağrısı " +
-                                   "HTTP istemcisi ve olaylar broker gerektirir, henüz üretilmiyor (Aşama 5b). Bağımlı modülleri aynı host'a koyun.");
+                }
+
+                // Başka host'taki modülün olayını tüketmek host'lar arası olay taşıma ister
+                foreach (var consume in model.Consumes ?? new())
+                {
+                    var source = consume.Event.Contains('.') ? consume.Event.Split('.')[0] : model.Module;
+                    if (hostOf.TryGetValue(source, out var sourceHost) && sourceHost != hostOf[model.Module] && topology.Transport != Transports.RabbitMq)
+                        errors.Add($"'{model.Module}' ({hostOf[model.Module]}) '{consume.Event}' olayını tüketiyor ama olay '{sourceHost}' host'unda yayımlanıyor: " +
+                                   $"host'lar arası olay için topolojiye 'transport: {Transports.RabbitMq}' yazın.");
                 }
             }
         }
@@ -157,13 +183,21 @@ namespace OzFw.ScribanCodeGen.Model
             if (stream.Documents.Count == 0 || stream.Documents[0].RootNode is not YamlMappingNode root)
                 throw new ModelReadException("Topoloji boş ya da eşleme değil.");
 
-            Allow(root, "kök", "namespace", "models", "hosts");
+            Allow(root, "kök", "namespace", "models", "hosts", "transport", "gateway");
             var topology = new TopologyModel
             {
                 NamespaceRoot = Text(root, "namespace"),
+                Transport = Text(root, "transport"),
                 Models = Get(root, "models") is YamlSequenceNode models ? models.Children.Select(c => Scalar(c, "models")).ToList()
                     : throw new ModelReadException("Topolojide 'models' listesi zorunlu.")
             };
+            if (Get(root, "gateway") is { } gateway)
+            {
+                if (gateway is not YamlMappingNode g)
+                    throw ModelReadException.At((int)gateway.Start.Line, "gateway: { port: 5000 } bekleniyordu.");
+                Allow(g, "gateway", "port");
+                topology.GatewayPort = Text(g, "port") is { } p ? int.TryParse(p, out var gp) ? gp : throw ModelReadException.At((int)g.Start.Line, $"gateway portu sayı olmalı: '{p}'.") : null;
+            }
 
             if (Get(root, "hosts") is not YamlSequenceNode hosts)
                 throw new ModelReadException("Topolojide 'hosts' listesi zorunlu.");

@@ -50,6 +50,13 @@ internal sealed class PermissionHandler(IUserPermissionProvider provider, ICurre
 {
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, PermissionRequirement requirement)
     {
+        // Servisler arası çağrı (ortak anahtarla imzalı servis token'ı): servisler birbirine güvenir
+        if (context.User.HasClaim(c => c.Type == ServiceIdentity.ClaimType))
+        {
+            context.Succeed(requirement);
+            return;
+        }
+
         if (currentUser.UserId is not { } userId)
         {
             return;

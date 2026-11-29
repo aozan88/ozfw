@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Organizasyon: Contracts HTTP istemcisi. Modül başka bir host'ta çalışırken ona bağımlı modüllerin
+       host'u bu projeye referans verir (referans doğrulaması). Bu dosya bir kez üretildi. -->
+  <PropertyGroup>
+    <RootNamespace>USBS.Modules.Organizasyon.Client</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\..\..\Frameworks\OzFw\OzFw.Modular\OzFw.Modular\OzFw.Modular.csproj" />
+    <ProjectReference Include="..\USBS.Modules.Organizasyon.Contracts\USBS.Modules.Organizasyon.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -103,7 +103,12 @@ namespace OzFw.ScribanCodeGen.Code
             var files = new List<GeneratedFile>();
             foreach (var output in pack.Outputs)
             {
-                List<object?> targets = output.Scope == "host" ? topology.Hosts.Cast<object?>().ToList() : [null];
+                List<object?> targets = output.Scope switch
+                {
+                    "host" => topology.Hosts.Cast<object?>().ToList(),
+                    "client" => topology.Clients.Cast<object?>().ToList(),
+                    _ => [null]
+                };
                 foreach (var host in targets)
                 {
                     if (output.When != null && !renderer.Condition(output.When, host))
@@ -183,7 +188,7 @@ namespace OzFw.ScribanCodeGen.Code
             private TemplateContext Context(object? entity)
             {
                 var globals = new ScriptObject();
-                globals.Import(new { m = _module, e = entity as EntityView, h = entity as ConsumerView, p = entity as ProjectionView, t = _topology, host = entity as HostView },
+                globals.Import(new { m = _module, e = entity as EntityView, h = entity as ConsumerView, p = entity as ProjectionView, t = _topology, host = entity as HostView, c = entity as ClientView },
                     renamer: member => member.Name);
                 globals["v"] = _variables;
                 globals.Import("relroot", new Func<string, string>(RelativeRoot));

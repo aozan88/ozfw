@@ -20,7 +20,8 @@ if (builder.Environment.IsDevelopment())
     builder.Services.AddOzFwDevelopmentIdentity();
 }
 
-builder.AddOzFwModules(modules);
+builder.AddOzFwModules(modules, HostModules.Remote);
+HostModules.AddTopology(builder.Services, builder.Configuration);   // başka host'taki bağımlılıklar ve olay taşıma (topolojiden)
 
 var app = builder.Build();
 

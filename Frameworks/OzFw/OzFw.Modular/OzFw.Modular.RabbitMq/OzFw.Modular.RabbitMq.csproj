@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Mikroservis topolojisi: outbox olaylarını RabbitMQ'ya yayımlar, bu süreçteki işleyicilere kuyruktan iletir. -->
+  <PropertyGroup>
+    <RootNamespace>OzFw.Modular.RabbitMq</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Version>$(OzFwVersion)</Version>
+    <PackageId>OzFw.Modular.RabbitMq</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="RabbitMQ.Client" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OzFw.Modular\OzFw.Modular.csproj" />
+  </ItemGroup>
+
+</Project>

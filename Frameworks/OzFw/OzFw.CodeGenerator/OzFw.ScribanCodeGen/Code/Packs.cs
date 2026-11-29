@@ -130,7 +130,7 @@ namespace OzFw.ScribanCodeGen.Code
 
                 pack.Directory = dir;
                 var problems = pack.Outputs
-                    .Where(o => o.Scope is not ("module" or "entity" or "consumer" or "projection" or "host") || string.IsNullOrWhiteSpace(o.Template) || string.IsNullOrWhiteSpace(o.Path))
+                    .Where(o => o.Scope is not ("module" or "entity" or "consumer" or "projection" or "host" or "client") || string.IsNullOrWhiteSpace(o.Template) || string.IsNullOrWhiteSpace(o.Path))
                     .Select(o => $"'{o.Template}': template/path zorunlu, scope module, entity, consumer, projection ya da host olmalı.")
                     .ToList();
                 if (pack.Target is not ("backend" or "frontend" or "host"))

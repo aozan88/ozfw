@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- {{ c.Module.DisplayNameSummary }}: Contracts HTTP istemcisi. Modül başka bir host'ta çalışırken ona bağımlı modüllerin
+       host'u bu projeye referans verir (referans doğrulaması{{ if c.Module.HasQueries }}, {{ c.Module.QueriesInterface }}{{ end }}). Bu dosya bir kez üretildi. -->
+  <PropertyGroup>
+    <RootNamespace>{{ c.Namespace }}</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    {{ framework "OzFw.Modular" c.Dir }}
+    <ProjectReference Include="..\{{ c.ContractsNamespace }}\{{ c.ContractsNamespace }}.csproj" />
+  </ItemGroup>
+
+</Project>

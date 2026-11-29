@@ -192,7 +192,18 @@ public static class PersistenceExtensions
         var creator = context.GetService<IRelationalDatabaseCreator>();
         if (!await creator.ExistsAsync(ct))
         {
-            await creator.CreateAsync(ct);
+            try
+            {
+                await creator.CreateAsync(ct);
+            }
+            catch (Exception)
+            {
+                // Aynı veritabanını kullanan başka bir host (mikroservis topolojisi) aynı anda oluşturmuş olabilir
+                if (!await creator.ExistsAsync(ct))
+                {
+                    throw;
+                }
+            }
         }
 
         var tables = await context.Database

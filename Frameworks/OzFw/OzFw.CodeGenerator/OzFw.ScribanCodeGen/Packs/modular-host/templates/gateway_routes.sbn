@@ -1,0 +1,19 @@
+{
+  "ReverseProxy": {
+    "Routes": {
+{{~ for h in t.Hosts ~}}
+{{~ for mod in h.Modules ~}}
+      "{{ mod.Kebab }}": { "ClusterId": "{{ h.Kebab }}", "Match": { "Path": "/api/{{ mod.Kebab }}/{**yol}" } },
+      "{{ mod.Kebab }}-openapi": { "ClusterId": "{{ h.Kebab }}", "Match": { "Path": "/openapi/{{ mod.OpenApiName }}.json" } },
+{{~ end ~}}
+{{~ end ~}}
+      "auth": { "ClusterId": "{{ t.Gateway.AuthHost.Kebab }}", "Match": { "Path": "/api/auth/{**yol}" } },
+      "dev": { "ClusterId": "{{ t.Gateway.AuthHost.Kebab }}", "Match": { "Path": "/api/dev/{**yol}" } }
+    },
+    "Clusters": {
+{{~ for h in t.Hosts ~}}
+      "{{ h.Kebab }}": { "Destinations": { "d1": { "Address": "http://localhost:{{ h.Port }}/" } } }{{ if !for.last }},{{ end }}
+{{~ end ~}}
+    }
+  }
+}

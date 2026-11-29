@@ -1,0 +1,16 @@
+{
+  "ReverseProxy": {
+    "Routes": {
+      "organizasyon": { "ClusterId": "organizasyon-api", "Match": { "Path": "/api/organizasyon/{**yol}" } },
+      "organizasyon-openapi": { "ClusterId": "organizasyon-api", "Match": { "Path": "/openapi/organizasyon.json" } },
+      "stok": { "ClusterId": "stok-api", "Match": { "Path": "/api/stok/{**yol}" } },
+      "stok-openapi": { "ClusterId": "stok-api", "Match": { "Path": "/openapi/stok.json" } },
+      "auth": { "ClusterId": "organizasyon-api", "Match": { "Path": "/api/auth/{**yol}" } },
+      "dev": { "ClusterId": "organizasyon-api", "Match": { "Path": "/api/dev/{**yol}" } }
+    },
+    "Clusters": {
+      "organizasyon-api": { "Destinations": { "d1": { "Address": "http://localhost:5001/" } } },
+      "stok-api": { "Destinations": { "d1": { "Address": "http://localhost:5002/" } } }
+    }
+  }
+}

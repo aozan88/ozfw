@@ -17,7 +17,7 @@ seçilen **şablon paketinin** kurallarıyla doğrular ve paketin tanımladığ�
 ## Araç (`ozfw`) ve paketler
 
 Üretici `OzFw.Tool` adlı bir `dotnet tool`'dur (komut: `ozfw`); üretilen kodun bağlandığı kütüphaneler NuGet paketidir:
-`OzFw.Modular.Abstractions` (Contracts'lar), `OzFw.Modular` (modül, host), `OzFw.Modular.Testing` (mimari testler). Hepsi
+`OzFw.Modular.Abstractions` (Contracts), `OzFw.Modular` (modül, host), `OzFw.Modular.Testing` (mimari testler), `OzFw.Modular.RabbitMq` (mikroservis olay taşıma). Hepsi
 aynı sürümü taşır (`Directory.Build.props` → `OzFwVersion`).
 
 ```bash
@@ -25,6 +25,7 @@ aynı sürümü taşır (`Directory.Build.props` → `OzFwVersion`).
 dotnet pack Frameworks/OzFw/OzFw.Modular/OzFw.Modular.Abstractions -c Release -o artifacts/nupkg
 dotnet pack Frameworks/OzFw/OzFw.Modular/OzFw.Modular -c Release -o artifacts/nupkg
 dotnet pack Frameworks/OzFw/OzFw.Modular/OzFw.Modular.Testing -c Release -o artifacts/nupkg
+dotnet pack Frameworks/OzFw/OzFw.Modular/OzFw.Modular.RabbitMq -c Release -o artifacts/nupkg   # mikroservis olay taşıma
 dotnet pack Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -c Release -o artifacts/nupkg
 dotnet tool install --global OzFw.Tool --add-source artifacts/nupkg
 ```
@@ -385,7 +386,7 @@ InMemory'ye alınır (bkz. `USBS.Modules.Stok.Tests/StokModuleTests.cs`).
 `<Import Project="Dependencies.g.props" Condition="Exists('Dependencies.g.props')" />` satırlarını ekleyin.
 
 Şimdilik üretilmeyenler: `ApplyQuery` filtre ucu, istemciden gelen sürümle iyimser kilit (DTO'da `xmin`), numara serisinde
-şube kapsamı, mikroservis topolojisi için Contracts HTTP istemcisi ve broker taşıması (Aşama 5), classic-usbs için
+şube kapsamı, classic-usbs için
 konvansiyon profili (`timestamptz`, denetim kolonu adları).
 
 ## Üretilen ön yüz (react-prime)
@@ -460,9 +461,10 @@ dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- -
 tek modele özgü seçenekler (`--pack`, `--module` ...) kullanılamaz.
 
 **Doğrulama:** modül adları tekil; her modül tam bir host'ta; host adları ve portları tekil; tüm modeller aynı kök
-namespace'te ve `modular-rest` paketinde; bir modülün `dependsOn`'u **aynı host'ta** olmalı (farklı host'lar arası
-Contracts çağrısı HTTP istemcisi, olaylar broker gerektirir: Aşama 5b). Çalışma anında `ModuleRegistry` aynı kuralları
-(eksik/döngüsel bağımlılık, yinelenen ad/şema) yeniden denetler.
+namespace'te ve `modular-rest` paketinde; `dependsOn`'daki modül başka host'taysa ona Contracts HTTP istemcisiyle
+ulaşılır, başka host'ta yayımlanan olayı tüketmek `transport: rabbitmq` ister (bkz. [Mikroservis
+topolojisi](#mikroservis-topolojisi)). Çalışma anında `ModuleRegistry` aynı kuralları (eksik/döngüsel bağımlılık,
+yinelenen ad/şema) yeniden denetler.
 
 **Üretilen host** (`modular-host` paketi, `Projects/backend/<Kök>/Hosts/<Kök>.Hosts.<Ad>/`, sln'de `Hosts` klasörü):
 
@@ -497,6 +499,48 @@ dotnet run --project Projects/backend/USBS/Hosts/USBS.Hosts.Api          # http:
 cd Projects/frontend/USBS && npm install && npm run dev                  # http://localhost:5180 (/api → :5000)
 ```
 
-Şimdilik üretilmeyenler (Aşama 5b): farklı host'lara bölünmüş bağımlı modüller için Contracts HTTP istemcisi ve olaylar
-için RabbitMQ/Kafka dağıtıcısı, birden çok host önünde YARP gateway (ön yüzün tek adresi), docker compose / dağıtım
-çıktısı, host başına `ozfw up`.
+### Mikroservis topolojisi
+
+Aynı modüller, kodları değişmeden ayrı host'lara bölünebilir; fark yalnızca topoloji dosyasındadır:
+
+```yaml
+# samples/modular/ozfw.topology.mikroservis.yaml
+namespace: USBS
+models: [organizasyon.yaml, stok.yaml]
+transport: rabbitmq          # inprocess (varsayılan) | rabbitmq: olaylar host'lar arasında broker'dan
+gateway: { port: 5000 }      # birden çok host varsa varsayılan 5000; host'lar 5001'den sırayla
+hosts:
+  - { name: OrganizasyonApi, port: 5001, modules: [Organizasyon] }
+  - { name: StokApi,         port: 5002, modules: [Stok] }
+```
+
+| Üretilen | Nerede | Ne yapar |
+|---|---|---|
+| Contracts HTTP istemcisi | `Modules/<M>/<Kök>.Modules.<M>.Client/` (yalnızca başka host'tan çağrılan modüller için) | `IExternalReferenceValidator` (ref doğrulaması) ve varsa `I<M>Sorgulari`'nın HTTP uygulaması; `Add<M>Client` adresi `Servisler:<M>`'den okur. Kullanıcının token'ını aktarır, kullanıcı yoksa (olay işleyicisi) kısa ömürlü servis token'ı kullanır |
+| Servis uçları | her modülde `Api/<M>ServisController.g.cs` | `api/<m>/_servis/referans/{varlık}/{id}`, `api/<m>/_servis/sorgular/<sorgu>`; kimlik ister, OpenAPI'de görünmez, gateway dışarı açmaz |
+| Host kayıtları | `Modules.g.cs` | `HostModules.Remote` (başka host'taki bağımlılıklar; `ModuleRegistry` bunları var sayar) ve `AddTopology`: istemciler + `transport: rabbitmq` ise `AddOzFwRabbitMq` |
+| Gateway | `Hosts/<Kök>.Gateway/` | YARP; `gateway.g.json` (her üretimde): `/api/<modül>/**` ve `/openapi/<modül>.json` → modülün host'u, `/api/auth`, `/api/dev` → ilk host. Ön yüz tek adrese gider: `OZFW_API=http://localhost:5000` |
+| Dağıtım | `deploy/docker-compose.yml`, `deploy/Dockerfile` | Host'lar + gateway + PostgreSQL + RabbitMQ; servis adresleri ve küme hedefleri ortam değişkenleriyle |
+
+**Olay taşıma (`OzFw.Modular.RabbitMq`):** outbox dağıtıcısı olayı `ozfw.olaylar` topic exchange'ine yayımlar
+(yönlendirme anahtarı olay tipinin tam adı, kalıcı mesaj, yayıncı onayı); her host `ozfw.<servis>` kuyruğuna yalnızca
+işleyicisi olduğu olay tiplerini bağlar. İşleyici hata verirse mesaj bir kez yeniden denenir, sonra
+`ozfw.<servis>.hatali` kuyruğuna düşer. Teslim en az bir kezdir; inbox tekrarları eler. Doğrulama: başka host'ta
+yayımlanan bir olayı tüketen modül `transport: rabbitmq` ister.
+
+Yerelde çalıştırma (broker ve veritabanı adresleri ortam değişkeniyle ezilebilir):
+
+```bash
+dotnet run --project Frameworks/OzFw/OzFw.CodeGenerator/OzFw.ScribanCodeGen -- --topology samples/modular/ozfw.topology.mikroservis.yaml
+dotnet run --project Projects/backend/USBS/Hosts/USBS.Hosts.OrganizasyonApi   # :5001
+dotnet run --project Projects/backend/USBS/Hosts/USBS.Hosts.StokApi           # :5002 (Servisler:Organizasyon → :5001)
+dotnet run --project Projects/backend/USBS/Hosts/USBS.Gateway                 # :5000
+# ya da hepsi konteynerde, repo kökünden:
+docker compose -f Projects/backend/USBS/deploy/docker-compose.yml up --build
+```
+
+Manifest anahtarı topoloji dosyası başınadır (`#hosts`, `#hosts:mikroservis`): monolit ve mikroservis topolojileri aynı
+repoda yan yana üretilebilir.
+
+Şimdilik üretilmeyenler: istemcilerde yeniden deneme / devre kesici politikası, Kafka taşıması, host başına ayrı
+veritabanı (compose'ta host'lar tek veritabanını ayrı şemalarla paylaşır), `ozfw up`.
