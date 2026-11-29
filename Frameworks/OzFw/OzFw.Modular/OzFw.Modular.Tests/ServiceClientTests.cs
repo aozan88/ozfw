@@ -37,17 +37,24 @@ public class ServiceClientTests
         public HttpClient Http { get; } = http;
     }
 
-    private static (ServiceProvider Services, SahteSunucu Sunucu) Kur(SahteSunucu sunucu, Dictionary<string, string?>? ayarlar = null)
+    private static (ServiceProvider Services, SahteSunucu Sunucu) Kur(SahteSunucu sunucu, Dictionary<string, string?>? ayarlar = null,
+        bool kisaBekleme = true)
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        var temel = new Dictionary<string, string?>
         {
             ["Servisler:Organizasyon"] = "http://organizasyon-api:8080",
-            // Testlerde beklemeyi kısalt (varsayılan: 2 sn'den üstel)
-            ["Servisler:Dayaniklilik:Retry:Delay"] = "00:00:00.010",
-            ["Servisler:Dayaniklilik:Retry:BackoffType"] = "Constant",
-            ["Servisler:Dayaniklilik:Retry:UseJitter"] = "false",
             ["Jwt:SecretKey"] = "testler-icin-en-az-otuz-iki-karakterlik-anahtar",
-        }.Concat(ayarlar ?? new()).ToDictionary(x => x.Key, x => x.Value)).Build();
+        };
+        if (kisaBekleme)
+        {
+            // Testlerde beklemeyi kısalt (varsayılan: 2 sn'den üstel)
+            temel["Servisler:Dayaniklilik:Retry:Delay"] = "00:00:00.010";
+            temel["Servisler:Dayaniklilik:Retry:BackoffType"] = "Constant";
+            temel["Servisler:Dayaniklilik:Retry:UseJitter"] = "false";
+        }
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(temel.Concat(ayarlar ?? new()).ToDictionary(x => x.Key, x => x.Value)).Build();
 
         var services = new ServiceCollection();
         services.AddLogging();
@@ -71,6 +78,18 @@ public class ServiceClientTests
         Assert.Equal(3, sunucu.Istekler.Count);
         Assert.Equal("http://organizasyon-api:8080/api/organizasyon/_servis/referans/Depo/1", sunucu.Istekler[0].RequestUri!.ToString());
         Assert.Equal("Bearer", sunucu.Istekler[0].Headers.Authorization?.Scheme);   // kullanıcı yok: servis token'ı
+    }
+
+    [Fact]
+    public async Task Dayaniklilik_ayari_yoksa_varsayilan_politika_kullanilir()
+    {
+        // Gerçek host'larda Servisler:Dayaniklilik genellikle tanımlı değildir (1.0.1 adayında açılışta hata veriyordu)
+        var (sp, sunucu) = Kur(new SahteSunucu(HttpStatusCode.ServiceUnavailable, HttpStatusCode.OK), kisaBekleme: false);
+        using var _ = sp;
+        using var yanit = await sp.GetRequiredService<OrganizasyonIstemcisi>().Http.GetAsync("x", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, yanit.StatusCode);
+        Assert.Equal(2, sunucu.Istekler.Count);   // varsayılan hat: geçici hata yeniden denendi
     }
 
     [Fact]

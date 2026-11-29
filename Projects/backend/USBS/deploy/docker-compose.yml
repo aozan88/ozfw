@@ -33,7 +33,7 @@ services:
       dockerfile: Projects/backend/USBS/deploy/Dockerfile
       args:
         PROJECT: Projects/backend/USBS/Hosts/USBS.Hosts.OrganizasyonApi/USBS.Hosts.OrganizasyonApi.csproj
-        APP: USBS.Hosts.OrganizasyonApi
+    command: ["USBS.Hosts.OrganizasyonApi.dll"]
     # Dışarı port açılmaz: tek giriş gateway. Servis uçları (/_servis) yalnızca servis token'ını kabul eder.
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -51,7 +51,7 @@ services:
       dockerfile: Projects/backend/USBS/deploy/Dockerfile
       args:
         PROJECT: Projects/backend/USBS/Hosts/USBS.Hosts.StokApi/USBS.Hosts.StokApi.csproj
-        APP: USBS.Hosts.StokApi
+    command: ["USBS.Hosts.StokApi.dll"]
     # Dışarı port açılmaz: tek giriş gateway. Servis uçları (/_servis) yalnızca servis token'ını kabul eder.
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -70,11 +70,11 @@ services:
       dockerfile: Projects/backend/USBS/deploy/Dockerfile
       args:
         PROJECT: Projects/backend/USBS/Hosts/USBS.Gateway/USBS.Gateway.csproj
-        APP: USBS.Gateway
+    command: ["USBS.Gateway.dll"]
     ports: ["5000:8080"]
     environment:
-      ReverseProxy__Clusters__organizasyon-api__Destinations__d1__Address: http://organizasyon-api:8080/
-      ReverseProxy__Clusters__stok-api__Destinations__d1__Address: http://stok-api:8080/
+      ReverseProxy__Clusters__OrganizasyonApi__Destinations__d1__Address: http://organizasyon-api:8080/
+      ReverseProxy__Clusters__StokApi__Destinations__d1__Address: http://stok-api:8080/
     depends_on:
       - organizasyon-api
       - stok-api

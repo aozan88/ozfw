@@ -6,8 +6,8 @@
       "Projects/backend/USBS/Hosts/USBS.Hosts.Api/Modules.g.props": "19ce04e7a46b5b9bcd02f165b9b7792202f6e132d169aa701921dc2fc48548f7"
     },
     "USBS.#hosts:mikroservis": {
-      "Projects/backend/USBS/deploy/docker-compose.yml": "7d4d98a9721281c5c9bf420105845cfcbb81b753d0399b47b437b341855001f6",
-      "Projects/backend/USBS/Hosts/USBS.Gateway/gateway.g.json": "df3d9789b04f89d900eb1fca1cc8083d9bc2c4dd95d0e8edc2ad86d9efe09445",
+      "Projects/backend/USBS/deploy/docker-compose.yml": "2b1f54d68e95209a16c54437b27f8dceb8236fbaf3275259ed2a0ccbcd048388",
+      "Projects/backend/USBS/Hosts/USBS.Gateway/gateway.g.json": "ac830ad9f0d447952bc005539b64f4514f086db7528c7b95b2b5c6f62a51d4a7",
       "Projects/backend/USBS/Hosts/USBS.Hosts.OrganizasyonApi/Modules.g.cs": "c8be9f1cfa511ed9c5695ec893b29aeb1da60081752e27152ac4bef28560922e",
       "Projects/backend/USBS/Hosts/USBS.Hosts.OrganizasyonApi/Modules.g.props": "29a02f398db983b3f67fd983284d42910d73b932d1f1eee3449011ba96718933",
       "Projects/backend/USBS/Hosts/USBS.Hosts.StokApi/Modules.g.cs": "8ed75533e3dd346e64e3a74726223383d3270a5d4ce5c6f3cb9d3edc33aaa46a",

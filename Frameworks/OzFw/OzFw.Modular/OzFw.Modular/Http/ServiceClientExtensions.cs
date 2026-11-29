@@ -54,8 +54,10 @@ public static class ServiceClientExtensions
 
         builder.ConfigureHttpClient(client => client.BaseAddress = address);
         builder.AddHttpMessageHandler<ServiceAuthenticationHandler>();
-        builder.AddStandardResilienceHandler(configuration.GetSection(ResilienceSection))
-            .Configure(options => options.Retry.DisableForUnsafeHttpMethods());
+        // Bölüm yoksa varsayılan politika (boş bölümle bağlama hata verir)
+        var section = configuration.GetSection(ResilienceSection);
+        var pipeline = section.Exists() ? builder.AddStandardResilienceHandler(section) : builder.AddStandardResilienceHandler();
+        pipeline.Configure(options => options.Retry.DisableForUnsafeHttpMethods());
         return builder;
     }
 }
